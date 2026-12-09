@@ -32,7 +32,7 @@ flowchart LR
 | Text-to-speech | [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) (`pip install piper-tts`) | GPL-3.0 | Offline CPU TTS in `render.py` |
 | Nepali voices | [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/ne/ne_NP) on Hugging Face (`ne_NP`: google, chitwan) | Check each voice's MODEL_CARD | Downloaded and cached by the workflow |
 | Card graphics | [python-pillow/Pillow](https://github.com/python-pillow/Pillow) | MIT-CMU | Wheels include raqm, so Devanagari conjuncts shape correctly |
-| Video assembly | [FFmpeg](https://github.com/FFmpeg/FFmpeg) | LGPL/GPL | Preinstalled on `ubuntu-latest` |
+| Video assembly | [FFmpeg](https://github.com/FFmpeg/FFmpeg) | LGPL/GPL | Installed with apt in the workflow |
 | Brand font | [google/fonts: Poppins](https://github.com/google/fonts/tree/main/ofl/poppins) | OFL | Has Latin and Devanagari, so one font covers both languages |
 | Worker deploy | [cloudflare/workers-sdk](https://github.com/cloudflare/workers-sdk) (wrangler), [cloudflare/wrangler-action](https://github.com/cloudflare/wrangler-action) | MIT/Apache | `deploy-worker.yml` |
 | Gmail script deploy (optional) | [google/clasp](https://github.com/google/clasp) | Apache-2.0 | Push `apps-script/` from the repo |
