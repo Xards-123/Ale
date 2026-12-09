@@ -1,12 +1,39 @@
-"""The gate: who gets the AI chat, who gets the paywall. Channel-agnostic."""
-from . import store
-from .llm import ask_claude
+"""The gate: who gets the AI chat, who gets the paywall. Channel-agnostic.
 
+Free commands (no Claude API cost): /start /help /subscribe /phrases /travel /quote (/motivation)
+/status /manage /cancel /delete. Any other text goes to Claude, behind the trial/paywall gate.
+"""
+import random
 import time
 
+from . import store
+from .llm import ask_claude
 from .travel_kb import PHRASES, TRAVEL_KB, TRAVEL_RULES, is_travel_question
 
-COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete", "/phrases", "/travel")
+COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete", "/phrases", "/travel",
+            "/quote", "/motivation")
+
+# 10 Nepali motivational sayings, exactly as supplied by the owner. Served by /quote (free).
+QUOTES = [
+    "समय र परिस्थितिले मान्छेको परीक्षा लिन्छ, तर धैर्य र साहसले उसको इतिहास लेख्छ।",
+    "शिर झुकाएर पाएको सफलताभन्दा शिर ठाडो राखेर भोगेको असफलता महान् हुन्छ।",
+    "पहिचान नामले होइन, कर्मले बनाऊ; नाम त समयले आफैँ चिनाउनेछ।",
+    "गन्तव्य जति कठिन हुन्छ, त्यहाँ पुग्दाको गौरव त्यति नै महान् हुन्छ।",
+    "मौनतालाई कमजोरी नसम्झ, शान्त समुद्रभित्र पनि अथाह शक्ति लुकेको हुन्छ।",
+    "अरूलाई हराउनु विजय हो, तर आफैँलाई जित्नु महानता हो।",
+    "सम्पत्तिले सम्पन्न बनाउँछ, संस्कारले सम्मानित बनाउँछ र कर्मले अमर बनाउँछ।",
+    "भाग्यको भरमा बस्नेले अवसर पर्खन्छ, साहसीले अवसर आफैँ सिर्जना गर्छ।",
+    "वास्तविक नेतृत्व अगाडि हिँड्नुमा मात्र होइन, पछाडि परेकालाई पनि सँगै लिएर हिँड्नुमा हुन्छ।",
+    "जीवन यस्तो जिउनु कि उपस्थितिले सम्मान पाओस्, अनुपस्थितिले अभाव महसुस गराओस् र कर्मले इतिहास बनाओस्।",
+]
+_NEPALI_DIGITS = str.maketrans("0123456789", "०१२३४५६७८९")
+
+
+def quote_reply(args: list) -> str:
+    """/quote -> one random saying; /quote all -> all 10, numbered in Nepali digits."""
+    if args and args[0].lower() == "all":
+        return "\n".join(f"{str(i).translate(_NEPALI_DIGITS)}. {q}" for i, q in enumerate(QUOTES, 1))
+    return f"✨ {random.choice(QUOTES)}\n\n(/quote all → सबै १० वटा / all 10)"
 
 
 def pay_link(base: str, user_key: str) -> str:
@@ -34,7 +61,7 @@ def welcome(cfg, user, user_key):
         f"{trial_line}"
         "24/7 AI chat plans (cancel any time) / २४/७ AI च्याट योजना:\n"
         f"{plan_lines(cfg, user_key)}\n\n"
-        "Commands: /status /phrases /travel /manage /delete /help"
+        "Commands: /status /phrases /quote /travel /manage /delete /help"
     )
 
 
@@ -65,12 +92,17 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     text = (text or "").strip()
     user = await store.get_or_create_user(db, user_key, channel, cfg.free_trial_messages, email)
     link = pay_link(cfg.payment_link, user_key)
-    cmd = text.split()[0].lower() if text.startswith("/") else ""
+    parts = text.split()
+    # "/quote@AISaathiBot" (Telegram groups) -> "/quote"
+    cmd = parts[0].split("@")[0].lower() if text.startswith("/") else ""
+    args = parts[1:]
 
     if cmd in ("/start", "/help", "/subscribe"):
         return welcome(cfg, user, user_key)
     if cmd == "/phrases":
         return PHRASES
+    if cmd in ("/quote", "/motivation"):
+        return quote_reply(args)
     if cmd == "/travel":
         return TRAVEL_INTRO
     if cmd == "/status":

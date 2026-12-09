@@ -254,3 +254,17 @@ def test_status_shows_end_date(cfg, db, http):
     stripe_call(cfg, db, http, checkout("tg-65"))
     _, reply = tg(cfg, db, http, 65, "/status", 107)
     assert "active until" in reply
+
+
+def test_quote_random_and_all_cost_nothing(cfg, db, http):
+    from saathi.logic import QUOTES
+    _, reply = tg(cfg, db, http, 70, "/quote", 110)
+    assert any(q in reply for q in QUOTES)
+    _, reply = tg(cfg, db, http, 70, "/quote all", 111)
+    assert reply.count("\n") == 9 and reply.startswith("१. ") and "१०. " in reply
+    assert all(q in reply for q in QUOTES)
+    _, reply = tg(cfg, db, http, 70, "/motivation@AISaathiBot", 112)
+    assert any(q in reply for q in QUOTES)
+    _, reply = tg(cfg, db, http, 70, "/phrases", 113)
+    assert "धन्यवाद (dhanyabad)" in reply  # tourist phrases unchanged
+    assert http.sent("anthropic.com") == []
