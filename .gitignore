@@ -1,0 +1,7 @@
+voices/
+assets/fonts/
+content/*/videos/*.mp4
+content/*/videos/report.md
+worker/node_modules/
+worker/.wrangler/
+__pycache__/

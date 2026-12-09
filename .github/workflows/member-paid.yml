@@ -1,0 +1,38 @@
+name: Member event (from Stripe via Cloudflare Worker)
+
+# Started by the Worker with POST /repos/{owner}/{repo}/dispatches
+# body: {"event_type": "member_paid" | "member_cancelled", "client_payload": {"email": "...", "name": "..."}}
+on:
+  repository_dispatch:
+    types: [member_paid, member_cancelled]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Payload values go through env, never straight into `run:`. A customer-typed
+      # name or email could otherwise inject shell commands.
+      - name: Hide member email from logs
+        env:
+          MEMBER_EMAIL: ${{ github.event.client_payload.email }}
+        run: echo "::add-mask::$MEMBER_EMAIL"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Send bilingual email
+        env:
+          EVENT: ${{ github.event.action }}
+          MEMBER_EMAIL: ${{ github.event.client_payload.email }}
+          MEMBER_NAME: ${{ github.event.client_payload.name }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          MEMBERS_URL: ${{ vars.MEMBERS_URL }}
+        run: python pipeline/member_email.py

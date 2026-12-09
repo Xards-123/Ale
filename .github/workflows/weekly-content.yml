@@ -1,0 +1,115 @@
+name: Weekly content (scripts + videos)
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"        # Mondays 06:17 UTC. Off-the-hour to avoid the :00 queue.
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Number of videos"
+        default: "3"
+      offline:
+        description: "Layout test: sample scripts, no Claude API key needed, nothing committed"
+        default: false
+        type: boolean
+      tts:
+        description: "piper (real voice) or silent (layout test)"
+        default: "piper"
+        type: choice
+        options: [piper, silent]
+
+permissions:
+  contents: write                # to commit scripts.json and used_topics.txt
+
+concurrency:
+  group: weekly-content
+  cancel-in-progress: false
+
+env:
+  PIPER_NE_VOICE: ${{ vars.PIPER_NE_VOICE || 'ne_NP-google-medium' }}
+  PIPER_DATA_DIR: voices
+  FONT_DIR: assets/fonts
+  CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Install Python deps (ffmpeg is preinstalled on ubuntu-latest)
+        run: |
+          pip install -r pipeline/requirements.txt
+          ffmpeg -version | head -1
+          python -c "from PIL import features; assert features.check('raqm'), 'no raqm'"
+
+      - name: Fetch brand fonts (Poppins, OFL, includes Devanagari)
+        run: |
+          mkdir -p "$FONT_DIR"
+          for w in Bold Regular; do
+            [ -f "$FONT_DIR/Poppins-$w.ttf" ] || curl -fsSL -o "$FONT_DIR/Poppins-$w.ttf" \
+              "https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-$w.ttf"
+          done
+
+      - name: Cache Piper voice
+        if: (inputs.tts || 'piper') == 'piper'
+        uses: actions/cache@v4
+        with:
+          path: voices
+          key: piper-${{ env.PIPER_NE_VOICE }}
+
+      - name: Download Piper voice (from Hugging Face rhasspy/piper-voices)
+        if: (inputs.tts || 'piper') == 'piper'
+        run: |
+          mkdir -p voices
+          ls voices/"$PIPER_NE_VOICE".onnx 2>/dev/null || \
+            python -m piper.download_voices "$PIPER_NE_VOICE" --data-dir voices
+
+      - name: Set week folder
+        run: echo "WEEK_DIR=content/$(date -u +%G-W%V)" >> "$GITHUB_ENV"
+
+      - name: Generate scripts with Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          COUNT: ${{ inputs.count || '3' }}
+          OFFLINE: ${{ inputs.offline && '--offline' || '' }}
+        run: python pipeline/generate_scripts.py --out "$WEEK_DIR" --count "$COUNT" $OFFLINE
+
+      - name: Render videos
+        env:
+          TTS: ${{ inputs.tts || 'piper' }}
+        run: |
+          MUSIC_ARG=""
+          [ -f assets/music.mp3 ] && MUSIC_ARG="--music assets/music.mp3"
+          python pipeline/render.py --scripts "$WEEK_DIR/scripts.json" --out "$WEEK_DIR/videos" \
+            --tts "$TTS" $MUSIC_ARG
+
+      - name: Upload videos (kept 14 days; download from the run page)
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-${{ github.run_number }}
+          path: ${{ env.WEEK_DIR }}/videos/
+          retention-days: 14
+
+      - name: Commit scripts (not videos) back to the repo
+        if: ${{ !inputs.offline }}
+        run: |
+          git config user.name "ai-saathi-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$WEEK_DIR/scripts.json" "$WEEK_DIR/videos/"*.caption.txt content/used_topics.txt
+          git commit -m "content: $(basename "$WEEK_DIR") scripts [skip ci]" || echo "nothing to commit"
+          git push
+
+      - name: Run summary
+        run: |
+          echo "## AI Saathi $(basename "$WEEK_DIR")" >> "$GITHUB_STEP_SUMMARY"
+          cat "$WEEK_DIR/videos/report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Review each video before posting. Download: Artifacts section of this run." >> "$GITHUB_STEP_SUMMARY"

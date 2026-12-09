@@ -1,0 +1,26 @@
+# Topic backlog. generate_scripts.py takes the first 3 topics not yet in content/used_topics.txt.
+# Add new topics at the bottom. Keep each one a single, concrete task.
+- id: ai-intro
+  en: AI is your new helper (free tools that understand Nepali)
+- id: uk-cv
+  en: Make a UK CV in 10 minutes
+- id: explain-letter
+  en: Understand an English letter in simple Nepali (remove personal details first)
+- id: polite-email
+  en: Turn a Nepali message into a polite English email
+- id: promo-post
+  en: Write this week's promo post for a shop or restaurant
+- id: interview-practice
+  en: Practise a UK job interview with AI
+- id: meal-plan-budget
+  en: Plan a week of family meals on a budget
+- id: school-message
+  en: Reply to a school message in clear English
+- id: menu-translate
+  en: Translate a restaurant menu into English and Nepali
+- id: google-review-reply
+  en: Reply politely to a Google review for your business
+- id: english-practice
+  en: Practise everyday English conversation with AI voice mode
+- id: weekly-planner
+  en: Make a weekly work and family planner

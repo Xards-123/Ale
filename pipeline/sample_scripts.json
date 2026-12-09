@@ -1,0 +1,43 @@
+{
+  "videos": [
+    {
+      "topic_id": "ai-intro",
+      "title_en": "AI is your new helper",
+      "title_ne": "AI तपाईंको नयाँ साथी",
+      "caption": "Your phone can be your helper. तपाईंको फोन नै तपाईंको साथी। #AISaathi #NepaliInUK #AI",
+      "segments": [
+        {"role": "hook", "en": "Your phone can write your emails for you, for free.", "ne": "के तपाईंलाई थाहा छ, तपाईंको फोनले तपाईंको इमेल निःशुल्क लेखिदिन सक्छ?"},
+        {"role": "step", "en": "Claude and ChatGPT understand Nepali and English.", "ne": "Claude र ChatGPT जस्ता एपहरूले नेपाली र अंग्रेजी दुवै बुझ्छन्।"},
+        {"role": "prompt", "en": "Write a short, polite email to my son's school asking for one day off.", "ne": "मेरो छोराको स्कूललाई एक दिनको बिदा माग्न अंग्रेजीमा छोटो, विनम्र इमेल लेखिदिनुहोस्।"},
+        {"role": "tip", "en": "Always read the answer before you send it.", "ne": "पठाउनुअघि सधैँ उत्तर एकपटक पढ्नुहोस्।"},
+        {"role": "cta", "en": "Follow AI Saathi: one useful AI skill every week.", "ne": "AI Saathi लाई फलो गर्नुहोस्: हरेक हप्ता एउटा काम लाग्ने AI सीप।"}
+      ]
+    },
+    {
+      "topic_id": "uk-cv",
+      "title_en": "Make a UK CV in 10 minutes",
+      "title_ne": "१० मिनेटमा बेलायती CV",
+      "caption": "Your CV, done today. तपाईंको CV, आजै तयार। #AISaathi #UKJobs #NepaliInUK",
+      "segments": [
+        {"role": "hook", "en": "Need a UK CV? AI writes the first draft in 10 minutes.", "ne": "बेलायतको लागि CV चाहिएको छ? AI ले १० मिनेटमा पहिलो ड्राफ्ट बनाइदिन्छ।"},
+        {"role": "step", "en": "Write your jobs, skills and dates, in Nepali or English.", "ne": "आफ्नो काम, सीप र मितिहरू नेपाली वा अंग्रेजीमा लेख्नुहोस्।"},
+        {"role": "prompt", "en": "Turn my notes into a one-page UK-style CV. Don't add anything I didn't say.", "ne": "मेरा नोटहरूलाई एक पेजको बेलायती शैलीको CV बनाइदिनुहोस्। मैले नभनेको कुरा नथप्नुहोस्।"},
+        {"role": "tip", "en": "Check every date. Never paste ID numbers into AI.", "ne": "हरेक मिति जाँच्नुहोस्। परिचयपत्र नम्बर AI मा नहाल्नुहोस्।"},
+        {"role": "cta", "en": "Save this video. Follow AI Saathi for more.", "ne": "यो भिडियो सेभ गर्नुहोस्। थप सीपको लागि AI Saathi लाई फलो गर्नुहोस्।"}
+      ]
+    },
+    {
+      "topic_id": "explain-letter",
+      "title_en": "Understand an English letter",
+      "title_ne": "अंग्रेजी चिठी नेपालीमा बुझ्नुहोस्",
+      "caption": "No more confusing letters. अब चिठी बुझ्न गाह्रो छैन। #AISaathi #NepaliInUK #AI",
+      "segments": [
+        {"role": "hook", "en": "Long English letter? AI can explain it in Nepali.", "ne": "लामो अंग्रेजी चिठी आयो? AI ले नेपालीमा बुझाइदिन्छ।"},
+        {"role": "step", "en": "Remove your name, address and reference numbers first.", "ne": "पहिले आफ्नो नाम, ठेगाना र रेफरेन्स नम्बर हटाउनुहोस्।"},
+        {"role": "prompt", "en": "Explain this letter in simple Nepali. What must I do, and by when?", "ne": "यो चिठीलाई सजिलो नेपालीमा बुझाइदिनुहोस्। मैले के गर्नुपर्छ, र कहिलेसम्म?"},
+        {"role": "tip", "en": "For tax, legal or immigration letters, check with the official office.", "ne": "कर, कानुनी वा अध्यागमनसम्बन्धी चिठीको लागि सम्बन्धित कार्यालयसँग जाँच गर्नुहोस्।"},
+        {"role": "cta", "en": "Share this with someone who gets confusing letters.", "ne": "अप्ठ्यारा चिठी आउने कसैलाई यो भिडियो सेयर गर्नुहोस्।"}
+      ]
+    }
+  ]
+}
