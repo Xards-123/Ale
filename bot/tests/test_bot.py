@@ -280,3 +280,22 @@ def test_learn_random_and_all_cost_nothing(cfg, db, http):
     _, reply = tg(cfg, db, http, 71, "/start", 122)
     assert "/learn" in reply
     assert http.sent("anthropic.com") == []
+
+
+# ---------- Telegram self-setup ----------
+def test_telegram_setup_uses_own_url_and_never_leaks_token(cfg, db, http):
+    status, out, _ = run(route(cfg, db, http, "GET", "/telegram/setup", "", {}, "", NOW))
+    assert status == 200 and '"ok": true' in out and "tgtoken" not in out
+    call = http.sent("setWebhook")[-1]
+    assert call[3]["url"] == "https://bot.example.dev/telegram/webhook"
+    assert call[3]["secret_token"] == "tgsecret"
+
+
+def test_telegram_status_hides_token(cfg, db, http):
+    status, out, _ = run(route(cfg, db, http, "GET", "/telegram/status", "", {}, "", NOW))
+    assert status == 200 and "tgtoken" not in out and "tgsecret" not in out
+
+
+def test_owner_can_chat_with_the_bot(cfg, db, http):
+    _, reply = tg(cfg, db, http, 999, "/quote", 130)
+    assert reply and "/quote all" in reply

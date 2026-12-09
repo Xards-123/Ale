@@ -80,6 +80,10 @@ async def route(cfg, db, http, method, path, query, headers, body, now):
         return await stripe_webhook(cfg, db, http, headers, body, now)
     if path == "/telegram/webhook" and method == "POST":
         return await telegram_webhook(cfg, db, http, headers, body, now)
+    if path == "/telegram/setup":
+        return await telegram_setup(cfg, http)
+    if path == "/telegram/status":
+        return await telegram_status(cfg, http)
     if path == "/whatsapp/webhook" and method == "GET":
         q = parse_qs(query)
         if q.get("hub.mode", [""])[0] == "subscribe" and q.get("hub.verify_token", [""])[0] == cfg.wa_verify_token \
@@ -130,13 +134,41 @@ async def _answer(cfg, db, http, user_key, channel, text, now, email=""):
         return "Sorry, something went wrong. Please try again in a few minutes. / माफ गर्नुहोस्, केही बेरपछि फेरि प्रयास गर्नुहोस्।"
 
 
+def _webhook_url(cfg):
+    return cfg.public_url.rstrip("/") + "/telegram/webhook"
+
+
+async def telegram_setup(cfg, http):
+    """Points Telegram at this bot using the bot's own stored token and secret (never shown).
+    Safe to call repeatedly: it can only ever set the webhook to this bot's own URL."""
+    if not (cfg.telegram_token and cfg.telegram_secret and cfg.public_url):
+        return _resp(500, {"ok": False, "description": "TELEGRAM_BOT_TOKEN, TELEGRAM_SECRET or PUBLIC_URL missing"})
+    status, data = await http.post_json(
+        f"https://api.telegram.org/bot{cfg.telegram_token}/setWebhook", {},
+        {"url": _webhook_url(cfg), "secret_token": cfg.telegram_secret,
+         "allowed_updates": ["message"], "drop_pending_updates": False})
+    return _resp(200 if status == 200 else 502,
+                 {"ok": bool(data.get("ok")), "description": str(data.get("description", ""))[:200]})
+
+
+async def telegram_status(cfg, http):
+    """Shows whether Telegram is connected, without revealing the token."""
+    if not cfg.telegram_token:
+        return _resp(500, {"ok": False, "description": "TELEGRAM_BOT_TOKEN missing"})
+    status, data = await http.post_json(f"https://api.telegram.org/bot{cfg.telegram_token}/getWebhookInfo", {}, {})
+    info = data.get("result") or {}
+    return _resp(200, {"connected": info.get("url") == _webhook_url(cfg) if cfg.public_url else False,
+                       "url": info.get("url", ""), "pending": info.get("pending_update_count", 0),
+                       "last_error": str(info.get("last_error_message", ""))[:200]})
+
+
 async def telegram_webhook(cfg, db, http, headers, body, now):
     if not cfg.telegram_secret or headers.get("x-telegram-bot-api-secret-token") != cfg.telegram_secret:
         return _resp(403, "forbidden")
     update = json.loads(body)
     msg = update.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
-    if not chat_id or str(chat_id) == cfg.owner_chat_id:
+    if not chat_id:
         return _resp(200, "ok")
     update_id = update.get("update_id")
     if update_id is not None and not await store.mark_event_once(db, "inbound_seen", f"tg-{update_id}"):

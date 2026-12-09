@@ -64,7 +64,8 @@ def cfg():
         TRAVEL_PASS_LINK="https://buy.stripe.com/test_travel", TRAVEL_PASS_DAYS="30", FREE_TRIAL_MESSAGES="2",
         DAILY_LIMIT="3", TELEGRAM_BOT_TOKEN="tgtoken", TELEGRAM_SECRET="tgsecret", OWNER_CHAT_ID="999",
         WA_TOKEN="watoken", WA_PHONE_NUMBER_ID="123", WA_APP_SECRET="wasecret", WA_VERIFY_TOKEN="verify",
-        INTERNAL_TOKEN="internal", GITHUB_TOKEN="ghtoken", GITHUB_REPO="me/repo")
+        INTERNAL_TOKEN="internal", GITHUB_TOKEN="ghtoken", GITHUB_REPO="me/repo",
+        PUBLIC_URL="https://bot.example.dev/")
     return Config.from_env(env)
 
 

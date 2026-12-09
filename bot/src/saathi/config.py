@@ -37,6 +37,7 @@ class Config:
     internal_token: str        # shared secret for the Gmail Apps Script
     github_token: str          # optional: fine-grained PAT, this repo only, Contents read/write
     github_repo: str           # optional: owner/repo whose member-paid.yml sends email welcomes
+    public_url: str            # this bot's own address, for /telegram/setup
 
     @classmethod
     def from_env(cls, env):
@@ -69,4 +70,5 @@ class Config:
             internal_token=_get(env, "INTERNAL_TOKEN"),
             github_token=_get(env, "GITHUB_TOKEN"),
             github_repo=_get(env, "GITHUB_REPO"),
+            public_url=_get(env, "PUBLIC_URL"),
         )
