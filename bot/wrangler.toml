@@ -34,3 +34,6 @@ GRAPH_VERSION = "v21.0"           # check the current version in Meta's dashboar
 #   WA_TOKEN, WA_PHONE_NUMBER_ID, WA_APP_SECRET, WA_VERIFY_TOKEN   (optional)
 #   INTERNAL_TOKEN             long random string, also stored in the Gmail Apps Script
 #   GITHUB_TOKEN               optional: fine-grained PAT, this repo only, Contents read & write
+
+[observability]
+enabled = true   # free plan: request logs in the Cloudflare dashboard
