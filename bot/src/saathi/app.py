@@ -99,7 +99,7 @@ async def stripe_webhook(cfg, db, http, headers, body, now):
     event = json.loads(body)
     if not await store.mark_event_once(db, "stripe_events", event["id"]):
         return _resp(200, "duplicate")
-    change = member_change(event, now)
+    change = member_change(event, now, cfg.travel_pass_days)
     if not change:
         return _resp(200, "ignored")
     try:
@@ -108,13 +108,14 @@ async def stripe_webhook(cfg, db, http, headers, body, now):
         await store.forget_event(db, "stripe_events", event["id"])  # let Stripe retry
         raise
     notes = {"activated": logic.activation_message, "past_due": logic.past_due_message,
-             "cancelled": logic.cancelled_message}
+             "cancelled": logic.cancelled_message,
+             "activated_pass": lambda c: logic.pass_message(c, result.get("paid_until", now))}
     if result["user_key"] and result["notify"] in notes:
         try:
             await send_to_user_key(cfg, http, result["user_key"], notes[result["notify"]](cfg))
-            if result["notify"] in ("activated", "cancelled"):
+            if result["notify"] in ("activated", "activated_pass", "cancelled"):
                 await github_dispatch(cfg, db, http, result["user_key"],
-                                      "member_paid" if result["notify"] == "activated" else "member_cancelled")
+                                      "member_cancelled" if result["notify"] == "cancelled" else "member_paid")
         except Exception:
             pass  # the payment is recorded; a failed message must not make Stripe retry
     return _resp(200, "processed")

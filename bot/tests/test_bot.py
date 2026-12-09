@@ -200,3 +200,57 @@ def test_email_reply_gated_by_payment_email(cfg, db, http):
 
     status, _, _ = run(route(cfg, db, http, "POST", "/email/reply", "", {"x-internal-token": "x"}, body, NOW))
     assert status == 403
+
+
+# ---------- plans, travel pass, travel knowledge ----------
+def test_welcome_lists_all_plans_with_personal_links(cfg, db, http):
+    _, reply = tg(cfg, db, http, 60, "/start", 100)
+    for slug in ("test_abc", "test_month", "test_year", "test_travel"):
+        assert f"{slug}?client_reference_id=tg-60" in reply
+    assert "£6.99 a month" in reply and "£69 a year" in reply and "£9.99 for 30 days" in reply
+
+
+def test_one_off_payment_gives_30_day_travel_pass(cfg, db, http):
+    event = {"id": "evt_t", "type": "checkout.session.completed", "data": {"object": {
+        "mode": "payment", "payment_status": "paid", "client_reference_id": "tg-61", "customer": None,
+        "customer_details": {"email": "tourist@example.com"}}}}
+    status, out, _ = stripe_call(cfg, db, http, event)
+    assert (status, out) == (200, "processed")
+    user = run(db.first("SELECT * FROM users WHERE user_key='tg-61'"))
+    assert user["status"] == "active" and user["paid_until"] == NOW + 30 * 86400
+    assert "Travel Saathi pass is active until" in http.sent("api.telegram.org")[-1][3]["text"]
+
+    run(db.run("UPDATE users SET trial_left=0 WHERE user_key='tg-61'"))
+    _, reply = tg(cfg, db, http, 61, "Which trek for a beginner?", 101, now=NOW + 29 * 86400)
+    assert reply == "Hello from Claude"
+    _, reply = tg(cfg, db, http, 61, "still there?", 102, now=NOW + 31 * 86400)
+    assert "free messages are used up" in reply
+
+
+def test_unpaid_one_off_session_ignored(cfg, db, http):
+    event = {"id": "evt_u", "type": "checkout.session.completed", "data": {"object": {
+        "mode": "payment", "payment_status": "unpaid", "client_reference_id": "tg-62"}}}
+    _, out, _ = stripe_call(cfg, db, http, event)
+    assert out == "ignored"
+
+
+def test_travel_question_gets_checked_facts_other_questions_do_not(cfg, db, http):
+    tg(cfg, db, http, 63, "Do I need a guide to trek Annapurna?", 103)
+    system = http.sent("anthropic.com")[-1][3]["system"]
+    assert "NEPAL TRAVEL FACTS (checked" in system and "Never say a place \"is safe\"" in system
+    tg(cfg, db, http, 63, "Fix my CV please", 104)
+    assert "NEPAL TRAVEL FACTS" not in http.sent("anthropic.com")[-1][3]["system"]
+
+
+def test_phrases_and_travel_commands_cost_nothing(cfg, db, http):
+    _, reply = tg(cfg, db, http, 64, "/phrases", 105)
+    assert "धन्यवाद (dhanyabad)" in reply
+    _, reply = tg(cfg, db, http, 64, "/travel", 106)
+    assert "gov.uk/foreign-travel-advice/nepal" in reply
+    assert http.sent("anthropic.com") == []
+
+
+def test_status_shows_end_date(cfg, db, http):
+    stripe_call(cfg, db, http, checkout("tg-65"))
+    _, reply = tg(cfg, db, http, 65, "/status", 107)
+    assert "active until" in reply

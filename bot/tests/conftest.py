@@ -59,7 +59,9 @@ class FakeHttp:
 def cfg():
     env = SimpleNamespace(
         ANTHROPIC_API_KEY="sk-ant-test", STRIPE_WEBHOOK_SECRET="whsec_test", STRIPE_SECRET_KEY="sk_test",
-        PAYMENT_LINK="https://buy.stripe.com/test_abc", PRICE_TEXT="£2 a week", FREE_TRIAL_MESSAGES="2",
+        PAYMENT_LINK="https://buy.stripe.com/test_abc", PRICE_TEXT="£2 a week",
+        PAYMENT_LINK_MONTHLY="https://buy.stripe.com/test_month", PAYMENT_LINK_YEARLY="https://buy.stripe.com/test_year",
+        TRAVEL_PASS_LINK="https://buy.stripe.com/test_travel", TRAVEL_PASS_DAYS="30", FREE_TRIAL_MESSAGES="2",
         DAILY_LIMIT="3", TELEGRAM_BOT_TOKEN="tgtoken", TELEGRAM_SECRET="tgsecret", OWNER_CHAT_ID="999",
         WA_TOKEN="watoken", WA_PHONE_NUMBER_ID="123", WA_APP_SECRET="wasecret", WA_VERIFY_TOKEN="verify",
         INTERNAL_TOKEN="internal", GITHUB_TOKEN="ghtoken", GITHUB_REPO="me/repo")

@@ -50,10 +50,15 @@ async def apply_member_change(db, change: dict, now: int) -> dict:
         channel = {"tg": "telegram", "wa": "whatsapp", "em": "email"}.get(key[:2], "unknown")
         await db.run("INSERT OR IGNORE INTO users (user_key, channel) VALUES (?, ?)", key, channel)
         await db.run(
-            "UPDATE users SET status='active', email=?, stripe_customer=?, stripe_subscription=?, "
+            "UPDATE users SET status='active', email=CASE WHEN ?='' THEN email ELSE ? END, "
+            "stripe_customer=CASE WHEN ?='' THEN stripe_customer ELSE ? END, "
+            "stripe_subscription=CASE WHEN ?='' THEN stripe_subscription ELSE ? END, "
             "paid_until=MAX(paid_until, ?), updated_at=? WHERE user_key=?",
-            change["email"], change["customer"], change["subscription"], change["paid_until"], now, key)
-        return {"user_key": key, "notify": "activated"}
+            change["email"], change["email"], change["customer"], change["customer"],
+            change["subscription"], change["subscription"], change["paid_until"], now, key)
+        plan = change.get("plan", "subscription")
+        return {"user_key": key, "notify": "activated_pass" if plan == "travel" else "activated",
+                "paid_until": change["paid_until"]}
     customer = change.get("customer") or ""
     if not customer:
         return {"user_key": "", "notify": ""}
@@ -66,6 +71,7 @@ async def apply_member_change(db, change: dict, now: int) -> dict:
         await db.run("UPDATE users SET status='past_due', updated_at=? WHERE stripe_customer=?", now, customer)
         return {"user_key": row["user_key"] if row else "", "notify": "past_due"}
     if kind == "cancel":
+        # Ends access now. (Edge case: a travel pass bought on the same account also ends; refund it if so.)
         await db.run("UPDATE users SET status='cancelled', paid_until=?, updated_at=? WHERE stripe_customer=?",
                      now, now, customer)
         return {"user_key": row["user_key"] if row else "", "notify": "cancelled"}

@@ -50,6 +50,22 @@ The bot needs no Python packages: Stripe signature checks use `hmac`, and HTTP c
 4. `invoice.paid` moves `paid_until` to the new period end. `invoice.payment_failed` warns the user, who keeps access until the paid period ends. `customer.subscription.deleted` ends access.
 5. `/manage` opens the Stripe Customer Portal (cancel or change card). `/delete` wipes chat history. Chat memory expires after 24 hours either way.
 
+### Plans shown on the paywall
+
+Each plan appears only if its Payment Link is set in `bot/wrangler.toml`. Every link carries the user's own `client_reference_id`.
+
+| Plan | Stripe setup | Access |
+|---|---|---|
+| Weekly £2 | Recurring price, weekly | Until each `invoice.paid` period end |
+| Monthly £6.99 | Recurring price, monthly | Same |
+| Yearly £69 | Recurring price, yearly | Same |
+| Travel Saathi pass £9.99 | **One-off** price (not recurring) | 30 days from payment (`TRAVEL_PASS_DAYS`) |
+
+### Travel Saathi (visitors to Nepal)
+- Travel questions (visa, trek, Kathmandu, permit, festival, hotel…) automatically get the checked facts in `bot/src/saathi/travel_kb.py`, with strict rules: give the date checked, link FCDO for safety, never say a place "is safe", never book anything.
+- `/travel` explains the service. `/phrases` sends 10 Nepali phrases. Neither command uses Claude.
+- **Re-check the facts at least monthly** and update `FACTS_DATE`. The full research with sources is in the "Nepal Travel Hub" doc.
+
 | File | What it does |
 |---|---|
 | `stripe_sig.py` | Signature check (replay-protected) and event → change mapping |
@@ -59,7 +75,7 @@ The bot needs no Python packages: Stripe signature checks use `hmac`, and HTTP c
 | `app.py` | Routes `/stripe/webhook`, `/telegram/webhook`, `/whatsapp/webhook`, `/email/reply` |
 | `../entry.py` | Cloudflare adapter only (D1 binding, `fetch`, Response) |
 
-Run the tests: `python -m pytest -q bot/tests` (16 tests, SQLite stands in for D1).
+Run the tests: `python -m pytest -q bot/tests` (22 tests, SQLite stands in for D1).
 
 ## Setup checklist
 
@@ -86,7 +102,7 @@ Run the tests: `python -m pytest -q bot/tests` (16 tests, SQLite stands in for D
 
 ### Payments (Stripe)
 13. Product catalogue > **Add product** "AI Saathi chat". Set a **recurring price of £2, billed weekly**.
-14. **Payment Links** > create a link for that price, then paste it into `PAYMENT_LINK` in `bot/wrangler.toml`.
+14. **Payment Links** > create a link for that price, then paste it into `PAYMENT_LINK` in `bot/wrangler.toml`. Optionally repeat for monthly (£6.99), yearly (£69) and a **one-off** £9.99 Travel Saathi pass (`PAYMENT_LINK_MONTHLY`, `PAYMENT_LINK_YEARLY`, `TRAVEL_PASS_LINK`).
 15. Developers > Webhooks > **Add endpoint** `<BOT_URL>/stripe/webhook`. Events: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`. Then run `npx wrangler secret put STRIPE_WEBHOOK_SECRET` with the `whsec_…` value.
 16. Settings > Billing > **Customer portal**: turn on "Cancel subscriptions" and "Update payment methods". Developers > API keys > create a **restricted key** with Customer portal: Write, then run `npx wrangler secret put STRIPE_SECRET_KEY`.
 17. Test: in Telegram, tap your pay link and pay with card `4242 4242 4242 4242` (test mode). You should get "Payment received", and chat should work without the taster footer. Try `/manage`. Then switch Stripe to Live mode and repeat steps 13–16 with live keys.

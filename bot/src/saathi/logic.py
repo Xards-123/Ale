@@ -2,39 +2,61 @@
 from . import store
 from .llm import ask_claude
 
-COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete")
+import time
+
+from .travel_kb import PHRASES, TRAVEL_KB, TRAVEL_RULES, is_travel_question
+
+COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete", "/phrases", "/travel")
 
 
-def pay_link(cfg, user_key: str) -> str:
+def pay_link(base: str, user_key: str) -> str:
     # client_reference_id ties the payment to this chat. Allowed: letters, digits, - and _ (max 200).
-    sep = "&" if "?" in cfg.payment_link else "?"
-    return f"{cfg.payment_link}{sep}client_reference_id={user_key}"
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}client_reference_id={user_key}"
 
 
-def welcome(cfg, user, link):
+def plan_lines(cfg, user_key: str) -> str:
+    plans = [("Weekly", cfg.price_text, cfg.payment_link), ("Monthly", cfg.monthly_text, cfg.monthly_link),
+             ("Yearly", cfg.yearly_text, cfg.yearly_link),
+             ("Travel Saathi pass (one payment, no subscription)", cfg.travel_text, cfg.travel_link)]
+    return "\n".join(f"• {name}: {price}\n  👉 {pay_link(url, user_key)}" for name, price, url in plans if url)
+
+
+def welcome(cfg, user, user_key):
     trial = user["trial_left"]
     trial_line = (f"You can try {trial} free messages now. / अहिले {trial} वटा सन्देश निःशुल्क प्रयोग गर्न सक्नुहुन्छ।\n\n"
                   if trial > 0 else "")
     return (
         "Namaste! I'm AI Saathi 🙏 / नमस्ते! म AI साथी हुँ।\n\n"
-        "I help you practise English, write CVs and emails, and understand letters, in Nepali or English.\n"
-        "म अंग्रेजी अभ्यास, CV र इमेल लेख्न, र चिठी बुझ्न सहयोग गर्छु।\n\n"
+        "I help you practise English, write CVs and emails, understand letters, and plan a trip to Nepal, "
+        "in Nepali, English or your own language.\n"
+        "म अंग्रेजी अभ्यास, CV र इमेल लेख्न, चिठी बुझ्न र नेपाल यात्राको योजनामा सहयोग गर्छु।\n\n"
         f"{trial_line}"
-        f"24/7 AI chat: {cfg.price_text}. Cancel any time.\n"
-        f"२४/७ AI च्याट: {cfg.price_text}। जुनसुकै बेला रद्द गर्न सकिन्छ।\n"
-        f"👉 {link}\n\n"
-        "Commands: /status /manage /delete /help"
+        "24/7 AI chat plans (cancel any time) / २४/७ AI च्याट योजना:\n"
+        f"{plan_lines(cfg, user_key)}\n\n"
+        "Commands: /status /phrases /travel /manage /delete /help"
     )
 
 
-def paywall(cfg, link):
+def paywall(cfg, user_key):
     return (
         "Your free messages are used up. / तपाईंका निःशुल्क सन्देश सकिए।\n\n"
-        f"Join AI Saathi for {cfg.price_text} to keep chatting 24/7:\n"
-        f"२४/७ च्याट जारी राख्न AI Saathi मा जोडिनुहोस् ({cfg.price_text}):\n"
-        f"👉 {link}\n\n"
+        "Choose a plan to keep chatting 24/7 / २४/७ च्याट जारी राख्न योजना छान्नुहोस्:\n"
+        f"{plan_lines(cfg, user_key)}\n\n"
         "Free weekly videos stay free on Instagram @feedcraft.uk. / साप्ताहिक भिडियो निःशुल्क नै रहन्छन्।"
     )
+
+
+def _date(ts: int) -> str:
+    return time.strftime("%d %b %Y", time.gmtime(ts))
+
+
+TRAVEL_INTRO = (
+    "🇳🇵 Travel Saathi: ask me anything about visiting Nepal in your own language: visas, treks and permits, "
+    "places to see, culture, safety, where to stay and daily costs.\n"
+    "Try: \"Which trek suits a beginner in April?\" or \"What should I wear at temples?\"\n"
+    "Safety advice always links to the official UK FCDO page: https://www.gov.uk/foreign-travel-advice/nepal"
+)
 
 
 async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, now: int,
@@ -42,15 +64,20 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     """Returns the reply to send. `portal` is an async fn(customer_id) -> url, for /manage."""
     text = (text or "").strip()
     user = await store.get_or_create_user(db, user_key, channel, cfg.free_trial_messages, email)
-    link = pay_link(cfg, user_key)
+    link = pay_link(cfg.payment_link, user_key)
     cmd = text.split()[0].lower() if text.startswith("/") else ""
 
     if cmd in ("/start", "/help", "/subscribe"):
-        return welcome(cfg, user, link)
+        return welcome(cfg, user, user_key)
+    if cmd == "/phrases":
+        return PHRASES
+    if cmd == "/travel":
+        return TRAVEL_INTRO
     if cmd == "/status":
         if await store.has_access(db, user, now):
-            return "✅ Your AI Saathi membership is active. / तपाईंको सदस्यता सक्रिय छ।"
-        return f"You are on the free plan. / तपाईं निःशुल्क योजनामा हुनुहुन्छ।\n👉 {link}"
+            return (f"✅ Your AI Saathi access is active until {_date(user['paid_until'])}. "
+                    "/ तपाईंको पहुँच सक्रिय छ।")
+        return f"You are on the free plan. / तपाईं निःशुल्क योजनामा हुनुहुन्छ।\n{plan_lines(cfg, user_key)}"
     if cmd in ("/manage", "/cancel"):
         if user["stripe_customer"] and portal:
             url = await portal(user["stripe_customer"])
@@ -70,7 +97,7 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     footer = ""
     if not paid:
         if user["trial_left"] <= 0:
-            return paywall(cfg, link)
+            return paywall(cfg, user_key)
         left = await store.use_trial(db, user_key)
         footer = (f"\n\n— {left} free message{'s' if left != 1 else ''} left. / {left} निःशुल्क सन्देश बाँकी।"
                   + (f"\n👉 {link}" if left == 0 else ""))
@@ -81,7 +108,8 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
                     f"आजको {cfg.daily_limit} सन्देशको सीमा पुग्यो। मध्यरातमा फेरि सुरु हुन्छ।")
 
     history = await store.load_history(db, user_key, now)
-    reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, history, text)
+    extra = f"{TRAVEL_RULES}\n\n{TRAVEL_KB}" if is_travel_question(text) else ""
+    reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, history, text, extra_system=extra)
     if not reply:
         reply = "Sorry, I couldn't answer that. Please try again. / माफ गर्नुहोस्, फेरि प्रयास गर्नुहोस्।"
     await store.save_turn(db, user_key, text, reply, now)
@@ -96,6 +124,12 @@ def activation_message(cfg) -> str:
 def past_due_message(cfg) -> str:
     return ("⚠️ Your last payment didn't go through. Please update your card with /manage to keep access.\n"
             "⚠️ पछिल्लो भुक्तानी भएन। पहुँच कायम राख्न /manage मा कार्ड अपडेट गर्नुहोस्।")
+
+
+def pass_message(cfg, paid_until: int) -> str:
+    return (f"🎉 Payment received! Your Travel Saathi pass is active until {_date(paid_until)}. "
+            "Ask me anything about your Nepal trip.\n"
+            f"🎉 भुक्तानी प्राप्त भयो! तपाईंको Travel Saathi पास {_date(paid_until)} सम्म सक्रिय छ।")
 
 
 def cancelled_message(cfg) -> str:

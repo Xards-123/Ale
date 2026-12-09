@@ -16,6 +16,13 @@ class Config:
     stripe_secret_key: str
     payment_link: str          # Stripe Payment Link for the weekly plan, e.g. https://buy.stripe.com/abc
     price_text: str            # shown to users, e.g. "£2 a week"
+    monthly_link: str          # optional extra subscription plans
+    monthly_text: str
+    yearly_link: str
+    yearly_text: str
+    travel_link: str           # optional one-off Payment Link: Travel Saathi pass
+    travel_text: str
+    travel_pass_days: int
     portal_return_url: str
     free_trial_messages: int   # messages a free user may send before the paywall (0 = none)
     daily_limit: int           # fair-use cap for paying users
@@ -40,6 +47,13 @@ class Config:
             stripe_secret_key=_get(env, "STRIPE_SECRET_KEY"),
             payment_link=_get(env, "PAYMENT_LINK"),
             price_text=_get(env, "PRICE_TEXT", "£2 a week"),
+            monthly_link=_get(env, "PAYMENT_LINK_MONTHLY"),
+            monthly_text=_get(env, "PRICE_TEXT_MONTHLY", "£6.99 a month"),
+            yearly_link=_get(env, "PAYMENT_LINK_YEARLY"),
+            yearly_text=_get(env, "PRICE_TEXT_YEARLY", "£69 a year"),
+            travel_link=_get(env, "TRAVEL_PASS_LINK"),
+            travel_text=_get(env, "TRAVEL_PASS_TEXT", "£9.99 for 30 days"),
+            travel_pass_days=int(_get(env, "TRAVEL_PASS_DAYS", "30")),
             portal_return_url=_get(env, "PORTAL_RETURN_URL", "https://www.instagram.com/feedcraft.uk/"),
             free_trial_messages=int(_get(env, "FREE_TRIAL_MESSAGES", "3")),
             daily_limit=int(_get(env, "DAILY_LIMIT", "30")),

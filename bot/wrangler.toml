@@ -11,7 +11,14 @@ database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
 [vars]
 CLAUDE_MODEL = "claude-sonnet-5-5"
 PRICE_TEXT = "£2 a week"
-PAYMENT_LINK = ""                 # your Stripe Payment Link, e.g. https://buy.stripe.com/abc123
+PAYMENT_LINK = ""                 # weekly subscription Payment Link, e.g. https://buy.stripe.com/abc123
+PRICE_TEXT_MONTHLY = "£6.99 a month"
+PAYMENT_LINK_MONTHLY = ""         # leave empty to hide this plan
+PRICE_TEXT_YEARLY = "£69 a year (2 months free)"
+PAYMENT_LINK_YEARLY = ""
+TRAVEL_PASS_TEXT = "£9.99 for 30 days"
+TRAVEL_PASS_LINK = ""             # ONE-OFF Payment Link (not a subscription) for the Travel Saathi pass
+TRAVEL_PASS_DAYS = "30"
 PORTAL_RETURN_URL = "https://www.instagram.com/feedcraft.uk/"
 FREE_TRIAL_MESSAGES = "3"         # set "0" for no free taster
 DAILY_LIMIT = "30"                # fair-use cap per paying user per day

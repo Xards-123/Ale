@@ -29,16 +29,26 @@ def sign(raw_body: str, secret: str, timestamp: int) -> str:
     return f"t={timestamp},v1={sig}"
 
 
-def member_change(event: dict, now: int):
+def member_change(event: dict, now: int, pass_days: int = 30):
     """Translate a Stripe event into a change for the users table. None = ignore."""
     obj = (event.get("data") or {}).get("object") or {}
     kind = event.get("type")
     if kind == "checkout.session.completed":
+        details = obj.get("customer_details") or {}
+        if obj.get("mode") == "payment" and obj.get("payment_status") == "paid":
+            # One-off Payment Link = Travel Saathi pass for a fixed number of days
+            return {
+                "kind": "activate", "plan": "travel",
+                "ref": obj.get("client_reference_id") or "",
+                "email": (details.get("email") or "").lower(),
+                "customer": obj.get("customer") or "",
+                "subscription": "",
+                "paid_until": now + pass_days * 86400,
+            }
         if obj.get("mode") != "subscription":
             return None
-        details = obj.get("customer_details") or {}
         return {
-            "kind": "activate",
+            "kind": "activate", "plan": "subscription",
             "ref": obj.get("client_reference_id") or "",
             "email": (details.get("email") or "").lower(),
             "customer": obj.get("customer") or "",
