@@ -7,7 +7,7 @@ compatibility_date = "2026-11-14"
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-saathi"
-database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+database_id = "52d2ef8c-1d95-492a-95a5-0fbc0a0486ff"
 
 [vars]
 CLAUDE_MODEL = "claude-sonnet-5-5"

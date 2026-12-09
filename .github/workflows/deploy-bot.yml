@@ -36,6 +36,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Create or update database tables (safe to re-run)
+        if: env.HAS_CF_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          workingDirectory: bot
+          wranglerVersion: "4"
+          command: d1 execute ai-saathi --remote --file=schema.sql
       - name: Deploy (skipped until CLOUDFLARE_API_TOKEN is set)
         if: env.HAS_CF_TOKEN == 'true'
         uses: cloudflare/wrangler-action@v3
