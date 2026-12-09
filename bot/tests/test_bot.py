@@ -299,3 +299,10 @@ def test_telegram_status_hides_token(cfg, db, http):
 def test_owner_can_chat_with_the_bot(cfg, db, http):
     _, reply = tg(cfg, db, http, 999, "/quote", 130)
     assert reply and "/quote all" in reply
+
+
+def test_telegram_token_paste_mistakes_are_cleaned():
+    from types import SimpleNamespace
+    from saathi.config import Config
+    for raw in (" 123:ABC ", "bot123:ABC", '"123:ABC"', "123:ABC\n"):
+        assert Config.from_env(SimpleNamespace(TELEGRAM_BOT_TOKEN=raw)).telegram_token == "123:ABC"

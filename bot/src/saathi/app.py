@@ -148,7 +148,14 @@ async def telegram_setup(cfg, http):
         {"url": _webhook_url(cfg), "secret_token": cfg.telegram_secret,
          "allowed_updates": ["message"], "drop_pending_updates": False})
     return _resp(200 if status == 200 else 502,
-                 {"ok": bool(data.get("ok")), "description": str(data.get("description", ""))[:200]})
+                 {"ok": bool(data.get("ok")), "description": str(data.get("description", ""))[:200],
+                  "token_looks_right": _token_shape_ok(cfg.telegram_token)})
+
+
+def _token_shape_ok(token):
+    # BotFather tokens look like 123456789:AAH...(35 chars). Says only yes/no, never the token.
+    import re
+    return bool(re.fullmatch(r"\d{6,12}:[A-Za-z0-9_-]{30,40}", token or ""))
 
 
 async def telegram_status(cfg, http):
