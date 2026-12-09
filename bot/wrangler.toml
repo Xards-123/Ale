@@ -1,0 +1,28 @@
+name = "ai-saathi-bot"
+main = "src/entry.py"
+compatibility_flags = ["python_workers"]
+compatibility_date = "2026-11-14"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-saathi"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+
+[vars]
+CLAUDE_MODEL = "claude-sonnet-5-5"
+PRICE_TEXT = "£2 a week"
+PAYMENT_LINK = ""                 # your Stripe Payment Link, e.g. https://buy.stripe.com/abc123
+PORTAL_RETURN_URL = "https://www.instagram.com/feedcraft.uk/"
+FREE_TRIAL_MESSAGES = "3"         # set "0" for no free taster
+DAILY_LIMIT = "30"                # fair-use cap per paying user per day
+GITHUB_REPO = "Xards-123/Ale"     # repo whose member-paid.yml emails new members
+GRAPH_VERSION = "v21.0"           # check the current version in Meta's dashboard
+
+# Secrets: never in this file. Set each with:  npx wrangler secret put NAME
+#   ANTHROPIC_API_KEY
+#   STRIPE_WEBHOOK_SECRET      whsec_... from the Stripe webhook endpoint
+#   STRIPE_SECRET_KEY          sk_live_... (restricted key: Customer portal write is enough)
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_SECRET, OWNER_CHAT_ID
+#   WA_TOKEN, WA_PHONE_NUMBER_ID, WA_APP_SECRET, WA_VERIFY_TOKEN   (optional)
+#   INTERNAL_TOKEN             long random string, also stored in the Gmail Apps Script
+#   GITHUB_TOKEN               optional: fine-grained PAT, this repo only, Contents read & write

@@ -1,39 +1,47 @@
-name: Deploy Cloudflare Worker
+name: Test and deploy chatbot (Cloudflare Python Worker)
 
-# Normal CI/CD: deploys worker/ whenever it changes on main.
 on:
   push:
     branches: [main]
-    paths: ["worker/**"]
+    paths: ["bot/**", ".github/workflows/deploy-bot.yml"]
+  pull_request:
+    paths: ["bot/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - name: Unit tests (paywall, Stripe, channels)
+        run: python -m pytest -q bot/tests
+
   deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-    defaults:
-      run:
-        working-directory: worker
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Unit tests
-        run: node --test test/*.test.mjs
-      - name: Install wrangler
-        if: env.HAS_CF_TOKEN == 'true'
-        run: npm install --no-audit --no-fund
       - name: Deploy (skipped until CLOUDFLARE_API_TOKEN is set)
         if: env.HAS_CF_TOKEN == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
+          workingDirectory: bot
+          wranglerVersion: "4"
           command: deploy

@@ -1,0 +1,80 @@
+import asyncio
+import sqlite3
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from saathi.config import Config  # noqa: E402
+
+
+class SqliteDB:
+    """Same async API as the D1 adapter in entry.py, backed by in-memory SQLite."""
+
+    def __init__(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript((ROOT / "schema.sql").read_text())
+
+    async def first(self, sql, *args):
+        row = self.conn.execute(sql, args).fetchone()
+        return dict(row) if row else None
+
+    async def run(self, sql, *args):
+        cur = self.conn.execute(sql, args)
+        self.conn.commit()
+        return cur.rowcount
+
+    async def all(self, sql, *args):
+        return [dict(r) for r in self.conn.execute(sql, args).fetchall()]
+
+
+class FakeHttp:
+    """Records outbound calls; answers Claude and Stripe with canned replies."""
+
+    def __init__(self):
+        self.calls = []
+        self.claude_reply = "Hello from Claude"
+        self.claude_status = 200
+
+    async def post_json(self, url, headers, payload):
+        self.calls.append(("json", url, headers, payload))
+        if "anthropic.com" in url:
+            return self.claude_status, {"content": [{"type": "text", "text": self.claude_reply}]}
+        return 200, {"ok": True}
+
+    async def post_form(self, url, headers, form):
+        self.calls.append(("form", url, headers, form))
+        return 200, {"url": "https://billing.stripe.com/p/session/test_123"}
+
+    def sent(self, host):
+        return [c for c in self.calls if host in c[1]]
+
+
+@pytest.fixture
+def cfg():
+    env = SimpleNamespace(
+        ANTHROPIC_API_KEY="sk-ant-test", STRIPE_WEBHOOK_SECRET="whsec_test", STRIPE_SECRET_KEY="sk_test",
+        PAYMENT_LINK="https://buy.stripe.com/test_abc", PRICE_TEXT="£2 a week", FREE_TRIAL_MESSAGES="2",
+        DAILY_LIMIT="3", TELEGRAM_BOT_TOKEN="tgtoken", TELEGRAM_SECRET="tgsecret", OWNER_CHAT_ID="999",
+        WA_TOKEN="watoken", WA_PHONE_NUMBER_ID="123", WA_APP_SECRET="wasecret", WA_VERIFY_TOKEN="verify",
+        INTERNAL_TOKEN="internal", GITHUB_TOKEN="ghtoken", GITHUB_REPO="me/repo")
+    return Config.from_env(env)
+
+
+@pytest.fixture
+def db():
+    return SqliteDB()
+
+
+@pytest.fixture
+def http():
+    return FakeHttp()
+
+
+def run(coro):
+    return asyncio.run(coro)

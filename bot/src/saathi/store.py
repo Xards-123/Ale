@@ -1,0 +1,107 @@
+"""Database access. `db` is any object with async first(sql, *args), run(sql, *args) -> changes,
+all(sql, *args) -> list[dict]. In production that is the D1 adapter in entry.py; in tests, SQLite."""
+import hashlib
+import time
+
+ACCESS_STATUSES = ("active", "past_due")
+HISTORY_TURNS = 6          # last 6 messages kept as context
+HISTORY_TTL = 24 * 3600    # practice memory is forgotten after a day
+
+
+def email_key(email: str) -> str:
+    return "em-" + hashlib.sha256(email.strip().lower().encode()).hexdigest()[:24]
+
+
+async def get_or_create_user(db, user_key: str, channel: str, trial: int, email: str = "") -> dict:
+    await db.run(
+        "INSERT OR IGNORE INTO users (user_key, channel, email, trial_left) VALUES (?, ?, ?, ?)",
+        user_key, channel, email.lower(), trial)
+    return await db.first("SELECT * FROM users WHERE user_key = ?", user_key)
+
+
+async def has_access(db, user: dict, now: int) -> bool:
+    if user["status"] in ACCESS_STATUSES and user["paid_until"] > now:
+        return True
+    # Someone who paid with this email on another channel (e.g. emails us after paying via Telegram link)
+    if user.get("email"):
+        row = await db.first(
+            "SELECT 1 AS ok FROM users WHERE email = ? AND status IN ('active','past_due') AND paid_until > ?",
+            user["email"], now)
+        return row is not None
+    return False
+
+
+async def mark_event_once(db, table: str, event_id: str) -> bool:
+    """True the first time an id is seen, False on a repeat delivery."""
+    return (await db.run(f"INSERT OR IGNORE INTO {table} (id) VALUES (?)", event_id)) > 0
+
+
+async def forget_event(db, table: str, event_id: str):
+    await db.run(f"DELETE FROM {table} WHERE id = ?", event_id)
+
+
+async def apply_member_change(db, change: dict, now: int) -> dict:
+    """Returns {'user_key': ..., 'notify': text or ''} so the caller can message the user."""
+    kind = change["kind"]
+    if kind == "activate":
+        key = change["ref"] or (email_key(change["email"]) if change["email"] else "")
+        if not key:
+            return {"user_key": "", "notify": ""}
+        channel = {"tg": "telegram", "wa": "whatsapp", "em": "email"}.get(key[:2], "unknown")
+        await db.run("INSERT OR IGNORE INTO users (user_key, channel) VALUES (?, ?)", key, channel)
+        await db.run(
+            "UPDATE users SET status='active', email=?, stripe_customer=?, stripe_subscription=?, "
+            "paid_until=MAX(paid_until, ?), updated_at=? WHERE user_key=?",
+            change["email"], change["customer"], change["subscription"], change["paid_until"], now, key)
+        return {"user_key": key, "notify": "activated"}
+    customer = change.get("customer") or ""
+    if not customer:
+        return {"user_key": "", "notify": ""}
+    row = await db.first("SELECT user_key FROM users WHERE stripe_customer = ?", customer)
+    if kind == "renew":
+        await db.run("UPDATE users SET status='active', paid_until=MAX(paid_until, ?), updated_at=? "
+                     "WHERE stripe_customer=?", change["paid_until"], now, customer)
+        return {"user_key": row["user_key"] if row else "", "notify": ""}
+    if kind == "past_due":
+        await db.run("UPDATE users SET status='past_due', updated_at=? WHERE stripe_customer=?", now, customer)
+        return {"user_key": row["user_key"] if row else "", "notify": "past_due"}
+    if kind == "cancel":
+        await db.run("UPDATE users SET status='cancelled', paid_until=?, updated_at=? WHERE stripe_customer=?",
+                     now, now, customer)
+        return {"user_key": row["user_key"] if row else "", "notify": "cancelled"}
+    return {"user_key": "", "notify": ""}
+
+
+async def use_trial(db, user_key: str) -> int:
+    await db.run("UPDATE users SET trial_left = trial_left - 1 WHERE user_key = ? AND trial_left > 0", user_key)
+    row = await db.first("SELECT trial_left FROM users WHERE user_key = ?", user_key)
+    return row["trial_left"] if row else 0
+
+
+async def count_today(db, user_key: str, now: int) -> int:
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    await db.run("INSERT INTO usage (user_key, day, count) VALUES (?, ?, 1) "
+                 "ON CONFLICT(user_key, day) DO UPDATE SET count = count + 1", user_key, day)
+    row = await db.first("SELECT count FROM usage WHERE user_key = ? AND day = ?", user_key, day)
+    return row["count"]
+
+
+async def load_history(db, user_key: str, now: int) -> list:
+    await db.run("DELETE FROM history WHERE created_at < ?", now - HISTORY_TTL)
+    rows = await db.all(
+        "SELECT role, content FROM history WHERE user_key = ? ORDER BY id DESC LIMIT ?", user_key, HISTORY_TURNS)
+    return list(reversed(rows))
+
+
+async def save_turn(db, user_key: str, user_text: str, reply: str, now: int):
+    await db.run("INSERT INTO history (user_key, role, content, created_at) VALUES (?, 'user', ?, ?)",
+                 user_key, user_text, now)
+    await db.run("INSERT INTO history (user_key, role, content, created_at) VALUES (?, 'assistant', ?, ?)",
+                 user_key, reply, now)
+
+
+async def delete_user_data(db, user_key: str):
+    """/delete: wipes chat memory and usage. The subscription record stays while a payment is live."""
+    await db.run("DELETE FROM history WHERE user_key = ?", user_key)
+    await db.run("DELETE FROM usage WHERE user_key = ?", user_key)
+    await db.run("DELETE FROM users WHERE user_key = ? AND status NOT IN ('active','past_due')", user_key)

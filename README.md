@@ -1,116 +1,120 @@
-# AI Saathi: zero-budget open-source stack
+# AI Saathi: zero-budget build
 
-The weekly content pipeline runs on GitHub Actions. The real-time backend runs on a free Cloudflare Worker. Gmail replies run in Google Apps Script. The only paid parts are the Claude API, per-transaction payment fees, and WhatsApp messages beyond the free allowance.
+AI Saathi is a freemium service. The weekly bilingual videos are free. The 24/7 AI chat (Telegram, WhatsApp, email) is for subscribers at £2 a week, after a 3-message free taster.
 
 ```mermaid
 flowchart LR
-  subgraph GH[GitHub repo]
-    A[weekly-content.yml<br/>cron Mon 06:17 UTC] --> B[generate_scripts.py<br/>Claude API]
-    B --> C[render.py<br/>Piper TTS + Pillow + FFmpeg]
-    C --> D[Artifact: 3 MP4s + captions]
-    E[member-paid.yml<br/>repository_dispatch] --> F[member_email.py<br/>Gmail SMTP]
-    G[deploy-worker.yml] -->|wrangler deploy| W
+  subgraph GH[GitHub: this repo]
+    W[weekly-content.yml<br/>Mon 06:17 UTC] --> S[Claude writes 3 scripts] --> R[Piper TTS + Pillow + FFmpeg<br/>3 MP4s as artifacts]
+    D[deploy-bot.yml<br/>tests + deploy] -->|wrangler| B
+    M[member-paid.yml<br/>welcome email]
   end
-  S[Stripe Payment Link] -->|signed webhook| W[Cloudflare Worker<br/>+ D1 database]
-  W -->|POST /dispatches| E
-  WA[WhatsApp Cloud API] <--> W
-  TG[Telegram bot] <--> W
-  W <--> CL[Claude API]
-  GM[Gmail] <--> AS[Apps Script<br/>AutoReply.gs] <--> CL
+  U1[Telegram] <--> B
+  U2[WhatsApp] <--> B
+  G[Gmail + Apps Script] <--> B
+  B[Cloudflare Python Worker<br/>bot/  + D1 database] <--> C[Claude API]
+  P[Stripe Payment Link<br/>?client_reference_id=tg-123] -->|signed webhook| B
+  B -->|repository_dispatch| M
 ```
 
-## Three constraints that shaped this design
+## Why each part runs where it does
 
-1. **No free GPU, so no AI-generated video footage.** GitHub-hosted runners are CPU-only. Open diffusion video models are not practical there. The videos are branded bilingual cards plus a Nepali voiceover. That is the format the scripts were written for. In testing, three videos rendered in about 35 seconds on CPU (silent audio; Piper adds a little). For the hook and call to action, your own face on camera will beat any generator.
-2. **GitHub's Actions terms rule out a business backend on Actions.** The Actions terms forbid using it as a serverless application or for activity unrelated to the repo's software project. So webhooks and replies run on Cloudflare Workers. Actions only does batch builds (the weekly render), CI/CD (deploying the Worker), and one low-volume job per payment.
-3. **"Zero subscriptions" is not zero cost.** Stripe has no monthly fee, but it charges per transaction plus a Billing fee on subscriptions. From 1 October 2026, WhatsApp charges for service replies beyond 1,000 per number per month. Telegram and email are free.
+| Part | Runs on | Why |
+|---|---|---|
+| Weekly videos | GitHub Actions (cron) | A batch build: the job the Actions terms allow. CPU-only, about 1 minute for 3 videos. |
+| Chatbot + payments | Cloudflare Python Worker | Always on, free plan of 100,000 requests a day, built-in D1 database. |
+| Database | Cloudflare D1 | Free, persistent, attached to the bot. |
+| Email channel | Google Apps Script | Free and runs inside your Gmail. It forwards each email to the bot. |
+| Not used: Hugging Face Spaces | | Docker/Gradio Spaces now need a paid plan, the disk is wiped on restart, and free Spaces sleep. |
+| Not used: GitHub Actions as the bot | | The Actions terms forbid serverless use, and Actions cannot receive webhooks. |
 
-## The repos you use
+## Open-source parts
 
-| Purpose | Repo / source | Licence | How it is used |
-|---|---|---|---|
-| Text-to-speech | [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) (`pip install piper-tts`) | GPL-3.0 | Offline CPU TTS in `render.py` |
-| Nepali voices | [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/ne/ne_NP) on Hugging Face (`ne_NP`: google, chitwan) | Check each voice's MODEL_CARD | Downloaded and cached by the workflow |
-| Card graphics | [python-pillow/Pillow](https://github.com/python-pillow/Pillow) | MIT-CMU | Wheels include raqm, so Devanagari conjuncts shape correctly |
-| Video assembly | [FFmpeg](https://github.com/FFmpeg/FFmpeg) | LGPL/GPL | Installed with apt in the workflow |
-| Brand font | [google/fonts: Poppins](https://github.com/google/fonts/tree/main/ofl/poppins) | OFL | Has Latin and Devanagari, so one font covers both languages |
-| Worker deploy | [cloudflare/workers-sdk](https://github.com/cloudflare/workers-sdk) (wrangler), [cloudflare/wrangler-action](https://github.com/cloudflare/wrangler-action) | MIT/Apache | `deploy-worker.yml` |
-| Gmail script deploy (optional) | [google/clasp](https://github.com/google/clasp) | Apache-2.0 | Push `apps-script/` from the repo |
-| Workflow actions | actions/checkout, setup-python, setup-node, cache, upload-artifact | MIT | Standard |
+| Purpose | Source | Licence |
+|---|---|---|
+| Text-to-speech (Nepali) | [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) + voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/ne/ne_NP) | GPL-3.0; check each voice's MODEL_CARD |
+| Video cards and assembly | [Pillow](https://github.com/python-pillow/Pillow) + [FFmpeg](https://github.com/FFmpeg/FFmpeg) | MIT-CMU / LGPL |
+| Font (Latin + Devanagari) | [google/fonts Poppins](https://github.com/google/fonts/tree/main/ofl/poppins) | OFL |
+| Bot runtime and deploy | [cloudflare/workers-sdk](https://github.com/cloudflare/workers-sdk), [wrangler-action](https://github.com/cloudflare/wrangler-action) | MIT/Apache |
+| Tests | [pytest](https://github.com/pytest-dev/pytest) | MIT |
 
-**From earlier discussions:**
-- **Hugging Face** hosts the voice files. The workflow downloads them; no paid inference is used.
-- **Beatoven** is a hosted service, not open source. Instead, put any CC0 or royalty-free track at `assets/music.mp3` and `render.py` mixes it at 12% volume.
-- **Blender MCP** is a desktop tool for designing in Blender with Claude. It is not a CI component. If you want an animated intro, design it once with Blender and keep it in `assets/`.
+The bot needs no Python packages: Stripe signature checks use `hmac`, and HTTP calls use the Workers `fetch`.
 
-## Repo layout
+## How the paywall works (`bot/src/saathi/`)
 
-```
-.github/workflows/weekly-content.yml   cron: Claude scripts -> TTS -> MP4 artifacts
-.github/workflows/member-paid.yml      repository_dispatch from the Worker -> welcome/goodbye email
-.github/workflows/deploy-worker.yml    tests + wrangler deploy on push to worker/
-pipeline/generate_scripts.py           Claude API -> validated JSON scripts (topics from content/topics.yml)
-pipeline/render.py                     cards + voice + FFmpeg -> 1080x1920 H.264
-pipeline/member_email.py               bilingual email via Gmail SMTP
-prompts/weekly_scripts.md              script-writing rules (no income claims, no advice, privacy)
-worker/src/index.js                    Stripe, WhatsApp and Telegram webhooks
-worker/schema.sql                      D1 tables: members, stripe_events, message_log
-apps-script/AutoReply.gs               Gmail auto-reply (drafts by default)
-```
+1. A user sends `/start` on Telegram. The bot creates `users.user_key = tg-<chat id>` with 3 free messages and replies with **their own** Stripe link: `PAYMENT_LINK?client_reference_id=tg-<chat id>`.
+2. When they pay, Stripe sends `checkout.session.completed` with that `client_reference_id`. The bot checks the signature, ignores repeat deliveries, sets `status=active`, and messages "Payment received".
+3. Each message then goes through `has_access()`: `status in (active, past_due) and paid_until > now`.
+   - Paying users get Claude, up to `DAILY_LIMIT` (30) messages a day.
+   - Others use their taster, then get the paywall. The paywall makes no Claude call, so it costs nothing.
+4. `invoice.paid` moves `paid_until` to the new period end. `invoice.payment_failed` warns the user, who keeps access until the paid period ends. `customer.subscription.deleted` ends access.
+5. `/manage` opens the Stripe Customer Portal (cancel or change card). `/delete` wipes chat history. Chat memory expires after 24 hours either way.
 
-## Setup, in order
-
-### 1. Repository
-1. Create a **private** repo from this folder. The free plan gives private repos 2,000 Actions minutes a month; the weekly build should take a few minutes, including installs.
-2. Settings > Secrets and variables > Actions:
-   - Secrets: `ANTHROPIC_API_KEY`, `SMTP_USER` (your Gmail), `SMTP_APP_PASSWORD` (Google Account > Security > App passwords; needs 2-Step Verification), `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID`.
-   - Variables: `MEMBERS_URL`. Optional: `PIPER_NE_VOICE`, `CLAUDE_MODEL`.
-3. Actions > Weekly content > Run workflow with **offline** ticked and `tts = silent`. This checks the layout and needs no API key. Then run it with offline off and `tts = piper`, and listen to the Nepali voice.
-
-### 2. Cloudflare Worker + D1 (free plan: 100,000 requests a day)
-```sh
-cd worker
-npm install
-npx wrangler login
-npx wrangler d1 create ai-saathi          # copy database_id into wrangler.toml
-npx wrangler d1 execute ai-saathi --remote --file=schema.sql
-npx wrangler secret put STRIPE_WEBHOOK_SECRET   # repeat for each secret listed in wrangler.toml
-npx wrangler deploy                       # later deploys happen from deploy-worker.yml
-```
-
-### 3. Stripe (the payment trigger)
-Stripe cannot call GitHub directly. GitHub's dispatch endpoint needs a bearer token and its own body format, and a Stripe webhook can carry neither. The Worker sits in between:
-**Stripe → `POST /stripe/webhook` (signature checked, deduplicated, stored in D1) → `POST /repos/{owner}/{repo}/dispatches` → `member-paid.yml`.**
-
-1. Stripe Dashboard > Product catalogue: create "AI Saathi" with a recurring price. Weekly or monthly are both supported.
-2. Create a **Payment Link** for that price. It's no-code checkout and costs nothing extra.
-3. Developers > Webhooks > Add endpoint: `https://ai-saathi.<you>.workers.dev/stripe/webhook`. Events: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-4. GitHub > Settings > Developer settings > Fine-grained token: this repo only, **Contents: Read and write**. Save it as the Worker secret `GITHUB_TOKEN`.
-5. Test with Stripe test mode (a test-mode Payment Link and test card). Check that the member appears in D1 and that the Member event workflow runs.
-
-### 4. Auto-replies
-- **Email:** follow the header of `apps-script/AutoReply.gs`. It starts with `AUTO_SEND=false`, so replies are saved as Gmail drafts. Switch to `true` only after a week of checking the drafts.
-- **Telegram (free):** create a bot with @BotFather. Set the secrets, then call `https://api.telegram.org/bot<TOKEN>/setWebhook?url=<worker>/telegram/webhook&secret_token=<TELEGRAM_SECRET>`. Put your own chat id in `OWNER_CHAT_ID` to receive "needs you" alerts.
-- **WhatsApp (Cloud API):** in Meta for Developers, create an app, add WhatsApp, and set the webhook to `<worker>/whatsapp/webhook` with your `WA_VERIFY_TOKEN`. The first 1,000 service replies per number each month are free; replies after that are charged.
-- **SMS:** no free option exists. Use Telegram or WhatsApp.
-
-Safety built into every channel: customer text is treated as untrusted data. Claude may only use the price and link you set in env vars. Complaints, refunds and any tax, legal, immigration or medical question go to you instead. Each person is capped at 20 auto-replies an hour, and only a salted hash of their number is stored.
-
-## Running costs
-
-| Item | Cost |
+| File | What it does |
 |---|---|
-| GitHub Actions (private repo) | Free within 2,000 min/month |
-| Cloudflare Workers + D1 | Free within 100k requests/day, 5 GB D1 |
-| Piper, FFmpeg, Pillow, fonts | Free |
-| Gmail + Apps Script, Telegram | Free |
-| Stripe | Standard UK cards 1.5% + 20p per payment, plus 0.7% Billing fee on subscriptions |
-| WhatsApp Cloud API | First 1,000 service messages/number/month free, then per message |
-| Claude API | Pay per use |
+| `stripe_sig.py` | Signature check (replay-protected) and event → change mapping |
+| `store.py` | D1 queries: users, idempotency, daily usage, 24 h history |
+| `logic.py` | Gate + commands + bilingual messages |
+| `llm.py` | Claude call; safety prompt (no immigration, legal, tax or medical advice; untrusted input wrapped) |
+| `app.py` | Routes `/stripe/webhook`, `/telegram/webhook`, `/whatsapp/webhook`, `/email/reply` |
+| `../entry.py` | Cloudflare adapter only (D1 binding, `fetch`, Response) |
 
-## Operating notes
-- Videos are **not** auto-posted. Download them from the run's Artifacts, watch them, then post. Check the Nepali TTS pronunciation on the first runs.
-- Add new topics to `content/topics.yml`. `used_topics.txt` stops repeats, and the run fails clearly when the backlog is empty.
-- `render.py` flags any video over 60 s in the run summary.
-- Run tests locally: `cd worker && node --test test/*.test.mjs` (Node 22+).
-- Offline layout test: `python pipeline/generate_scripts.py --out /tmp/w --offline && python pipeline/render.py --scripts /tmp/w/scripts.json --out /tmp/w/v --tts silent`
+Run the tests: `python -m pytest -q bot/tests` (16 tests, SQLite stands in for D1).
+
+## Setup checklist
+
+### Accounts (all free to open)
+1. **GitHub:** this repo (`Xards-123/Ale`). Optional: make it private in Settings > General.
+2. **Claude API key:** console.anthropic.com > API keys. Set a monthly spend limit in Billing.
+3. **Cloudflare:** dash.cloudflare.com. Note your Account ID (Workers & Pages > overview).
+4. **Stripe:** dashboard.stripe.com. Stay in **Test mode** until step 17.
+5. **Telegram:** in Telegram, message @BotFather > `/newbot` > copy the token. Message @userinfobot to get your own chat id (this becomes `OWNER_CHAT_ID`).
+
+### Database and bot (Cloudflare)
+6. On your computer (Node 22): `git clone https://github.com/Xards-123/Ale && cd Ale/bot && npx wrangler login`
+7. `npx wrangler d1 create ai-saathi`, then paste the printed `database_id` into `bot/wrangler.toml`.
+8. `npx wrangler d1 execute ai-saathi --remote --file=schema.sql`
+9. Set each secret with `npx wrangler secret put NAME`:
+   - `ANTHROPIC_API_KEY`
+   - `TELEGRAM_BOT_TOKEN`
+   - `OWNER_CHAT_ID`
+   - `TELEGRAM_SECRET` (any random string of letters/digits)
+   - `INTERNAL_TOKEN` (another random string)
+10. `npx wrangler deploy`, then note the URL: `https://ai-saathi-bot.<you>.workers.dev`. Open `/health`; it should say `ok`.
+11. Connect Telegram: open `https://api.telegram.org/bot<TOKEN>/setWebhook?url=<BOT_URL>/telegram/webhook&secret_token=<TELEGRAM_SECRET>` in a browser.
+12. Send `/start` to your bot. You should get the welcome message with your personal pay link.
+
+### Payments (Stripe)
+13. Product catalogue > **Add product** "AI Saathi chat". Set a **recurring price of £2, billed weekly**.
+14. **Payment Links** > create a link for that price, then paste it into `PAYMENT_LINK` in `bot/wrangler.toml`.
+15. Developers > Webhooks > **Add endpoint** `<BOT_URL>/stripe/webhook`. Events: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`. Then run `npx wrangler secret put STRIPE_WEBHOOK_SECRET` with the `whsec_…` value.
+16. Settings > Billing > **Customer portal**: turn on "Cancel subscriptions" and "Update payment methods". Developers > API keys > create a **restricted key** with Customer portal: Write, then run `npx wrangler secret put STRIPE_SECRET_KEY`.
+17. Test: in Telegram, tap your pay link and pay with card `4242 4242 4242 4242` (test mode). You should get "Payment received", and chat should work without the taster footer. Try `/manage`. Then switch Stripe to Live mode and repeat steps 13–16 with live keys.
+
+### Automation (GitHub)
+18. Repo Settings > Secrets and variables > Actions:
+    - Secrets: `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID`, `SMTP_USER`, `SMTP_APP_PASSWORD` (Gmail app password)
+    - Variable: `MEMBERS_URL`
+
+    From then on, every push to `bot/` runs the tests and redeploys.
+19. Optional email welcomes: create a fine-grained token (this repo only, Contents read & write), then run `npx wrangler secret put GITHUB_TOKEN`.
+20. Actions > Weekly content > Run workflow: first with offline ticked and `tts=silent` (layout check), then normally. Download the MP4s from the run, watch them, and post them yourself.
+
+### Optional channels
+21. **Email:** paste `apps-script/AutoReply.gs` into script.google.com and set `BOT_URL`, `INTERNAL_TOKEN` and `AUTO_SEND=false`. Run `installTrigger()`.
+22. **WhatsApp Cloud API:** in a Meta app, set the webhook to `<BOT_URL>/whatsapp/webhook` with `WA_VERIFY_TOKEN`. Then set the `WA_*` secrets. Replies are charged beyond the free monthly allowance, so Telegram is the cheaper channel.
+
+## Costs at £2 a week
+
+| Item | Per subscriber per week |
+|---|---|
+| Revenue | £2.00 |
+| Stripe: 1.5% + 20p (standard UK card) + 0.7% Billing | about £0.24 |
+| Claude Sonnet 5.5 ($2 in / $10 out per M tokens), about 1,500 in + 250 out per message ≈ $0.0055 | heavy user at the 30/day cap: about $1.16; typical user much less |
+| Cloudflare, GitHub, Telegram, Piper | £0 within free tiers |
+
+The fixed 20p Stripe fee is 10% of a £2 payment. A monthly plan (for example £6.99) loses less to fees; you can add it as a second Payment Link with no code change.
+
+## Rules that stay on
+- No income promises in ads (UK ASA). No immigration, legal, tax or medical advice in the bot. In the UK, immigration advice is regulated.
+- The bot stores each user's chat id or WhatsApp number, their email from Stripe, payment status, daily counts and 24 h of chat history. That is personal data under UK GDPR, so add a short privacy notice (what you store, why, how to `/delete`) before launch.

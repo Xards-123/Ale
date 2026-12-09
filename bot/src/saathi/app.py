@@ -1,0 +1,177 @@
+"""HTTP routing, independent of Cloudflare. entry.py adapts the Workers runtime to `route()`.
+
+`http` must provide:
+  async post_json(url, headers, payload) -> (status, dict)
+  async post_form(url, headers, form: dict) -> (status, dict)
+"""
+import hashlib
+import hmac
+import json
+from urllib.parse import parse_qs
+
+from . import logic, store
+from .stripe_sig import member_change, verify_signature
+
+
+def _resp(status, body, content_type="text/plain"):
+    if not isinstance(body, str):
+        body, content_type = json.dumps(body, ensure_ascii=False), "application/json"
+    return status, body, content_type
+
+
+# ---------- outbound senders ----------
+async def send_telegram(cfg, http, chat_id, text):
+    if cfg.telegram_token:
+        await http.post_json(f"https://api.telegram.org/bot{cfg.telegram_token}/sendMessage", {},
+                             {"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": True})
+
+
+async def send_whatsapp(cfg, http, to, text):
+    if cfg.wa_token:
+        await http.post_json(
+            f"https://graph.facebook.com/{cfg.graph_version}/{cfg.wa_phone_number_id}/messages",
+            {"Authorization": f"Bearer {cfg.wa_token}"},
+            {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[:4000]}})
+
+
+async def send_to_user_key(cfg, http, user_key, text):
+    if user_key.startswith("tg-"):
+        await send_telegram(cfg, http, user_key[3:], text)
+    elif user_key.startswith("wa-"):
+        await send_whatsapp(cfg, http, user_key[3:], text)
+    # email users get their welcome from member-paid.yml (GitHub Actions)
+
+
+async def github_dispatch(cfg, db, http, user_key, event_type):
+    """Starts .github/workflows/member-paid.yml (welcome/goodbye email). Optional."""
+    if not (cfg.github_token and cfg.github_repo):
+        return
+    row = await db.first("SELECT email FROM users WHERE user_key = ?", user_key)
+    if row and row["email"]:
+        await http.post_json(f"https://api.github.com/repos/{cfg.github_repo}/dispatches", {
+            "Authorization": f"Bearer {cfg.github_token}", "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ai-saathi-bot",
+        }, {"event_type": event_type, "client_payload": {"email": row["email"], "name": ""}})
+
+
+async def alert_owner(cfg, http, text):
+    if cfg.owner_chat_id:
+        await send_telegram(cfg, http, cfg.owner_chat_id, text)
+
+
+def make_portal(cfg, http):
+    async def portal(customer_id):
+        status, data = await http.post_form(
+            "https://api.stripe.com/v1/billing_portal/sessions",
+            {"Authorization": f"Bearer {cfg.stripe_secret_key}"},
+            {"customer": customer_id, "return_url": cfg.portal_return_url})
+        if status != 200:
+            raise RuntimeError(f"Stripe portal {status}")
+        return data["url"]
+    return portal
+
+
+# ---------- routes ----------
+async def route(cfg, db, http, method, path, query, headers, body, now):
+    """headers: dict with lower-case keys. Returns (status, body, content_type)."""
+    if path == "/health":
+        return _resp(200, "ok")
+    if path == "/stripe/webhook" and method == "POST":
+        return await stripe_webhook(cfg, db, http, headers, body, now)
+    if path == "/telegram/webhook" and method == "POST":
+        return await telegram_webhook(cfg, db, http, headers, body, now)
+    if path == "/whatsapp/webhook" and method == "GET":
+        q = parse_qs(query)
+        if q.get("hub.mode", [""])[0] == "subscribe" and q.get("hub.verify_token", [""])[0] == cfg.wa_verify_token \
+                and cfg.wa_verify_token:
+            return _resp(200, q.get("hub.challenge", [""])[0])
+        return _resp(403, "forbidden")
+    if path == "/whatsapp/webhook" and method == "POST":
+        return await whatsapp_webhook(cfg, db, http, headers, body, now)
+    if path == "/email/reply" and method == "POST":
+        return await email_reply(cfg, db, http, headers, body, now)
+    return _resp(404, "not found")
+
+
+async def stripe_webhook(cfg, db, http, headers, body, now):
+    if not verify_signature(body, headers.get("stripe-signature", ""), cfg.stripe_webhook_secret, now=now):
+        return _resp(400, "bad signature")
+    event = json.loads(body)
+    if not await store.mark_event_once(db, "stripe_events", event["id"]):
+        return _resp(200, "duplicate")
+    change = member_change(event, now)
+    if not change:
+        return _resp(200, "ignored")
+    try:
+        result = await store.apply_member_change(db, change, now)
+    except Exception:
+        await store.forget_event(db, "stripe_events", event["id"])  # let Stripe retry
+        raise
+    notes = {"activated": logic.activation_message, "past_due": logic.past_due_message,
+             "cancelled": logic.cancelled_message}
+    if result["user_key"] and result["notify"] in notes:
+        try:
+            await send_to_user_key(cfg, http, result["user_key"], notes[result["notify"]](cfg))
+            if result["notify"] in ("activated", "cancelled"):
+                await github_dispatch(cfg, db, http, result["user_key"],
+                                      "member_paid" if result["notify"] == "activated" else "member_cancelled")
+        except Exception:
+            pass  # the payment is recorded; a failed message must not make Stripe retry
+    return _resp(200, "processed")
+
+
+async def _answer(cfg, db, http, user_key, channel, text, now, email=""):
+    try:
+        return await logic.handle_message(cfg, db, http, user_key, channel, text, now, email=email,
+                                          portal=make_portal(cfg, http))
+    except Exception as e:  # Claude or Stripe outage: apologise, tell the owner
+        await alert_owner(cfg, http, f"AI Saathi error for {user_key[:6]}…: {str(e)[:200]}")
+        return "Sorry, something went wrong. Please try again in a few minutes. / माफ गर्नुहोस्, केही बेरपछि फेरि प्रयास गर्नुहोस्।"
+
+
+async def telegram_webhook(cfg, db, http, headers, body, now):
+    if not cfg.telegram_secret or headers.get("x-telegram-bot-api-secret-token") != cfg.telegram_secret:
+        return _resp(403, "forbidden")
+    update = json.loads(body)
+    msg = update.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    if not chat_id or str(chat_id) == cfg.owner_chat_id:
+        return _resp(200, "ok")
+    update_id = update.get("update_id")
+    if update_id is not None and not await store.mark_event_once(db, "inbound_seen", f"tg-{update_id}"):
+        return _resp(200, "duplicate")
+    text = msg.get("text") or ""
+    reply = await _answer(cfg, db, http, f"tg-{chat_id}", "telegram", text, now)
+    await send_telegram(cfg, http, chat_id, reply)
+    return _resp(200, "ok")
+
+
+async def whatsapp_webhook(cfg, db, http, headers, body, now):
+    sig = headers.get("x-hub-signature-256", "").replace("sha256=", "")
+    expected = hmac.new(cfg.wa_app_secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+    if not cfg.wa_app_secret or not hmac.compare_digest(sig, expected):
+        return _resp(401, "bad signature")
+    value = (((json.loads(body).get("entry") or [{}])[0].get("changes") or [{}])[0].get("value")) or {}
+    msg = (value.get("messages") or [None])[0]
+    if not msg:
+        return _resp(200, "ok")  # delivery/read receipts
+    if not await store.mark_event_once(db, "inbound_seen", f"wa-{msg.get('id')}"):
+        return _resp(200, "duplicate")
+    sender = msg.get("from", "")
+    text = (msg.get("text") or {}).get("body", "") if msg.get("type") == "text" else ""
+    reply = await _answer(cfg, db, http, f"wa-{sender}", "whatsapp", text, now)
+    await send_whatsapp(cfg, http, sender, reply)
+    return _resp(200, "ok")
+
+
+async def email_reply(cfg, db, http, headers, body, now):
+    """Called by apps-script/AutoReply.gs. Returns the reply; Apps Script drafts or sends it."""
+    if not cfg.internal_token or not hmac.compare_digest(headers.get("x-internal-token", ""), cfg.internal_token):
+        return _resp(403, "forbidden")
+    data = json.loads(body)
+    sender = (data.get("from") or "").strip().lower()
+    if "@" not in sender:
+        return _resp(400, "missing from")
+    text = f"{data.get('subject', '')}\n\n{data.get('text', '')}".strip()
+    reply = await _answer(cfg, db, http, store.email_key(sender), "email", text, now, email=sender)
+    return _resp(200, {"reply": reply})
