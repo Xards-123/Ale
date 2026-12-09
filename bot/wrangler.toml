@@ -1,5 +1,6 @@
 name = "ai-saathi-bot"
 main = "src/entry.py"
+account_id = "27757b6df87b9601f4e2fe871c5b6842"   # Cloudflare Account ID (not a secret)
 compatibility_flags = ["python_workers"]
 compatibility_date = "2026-11-14"
 

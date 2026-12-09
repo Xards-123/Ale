@@ -109,7 +109,7 @@ Run the tests: `python -m pytest -q bot/tests` (22 tests, SQLite stands in for D
 
 ### Automation (GitHub)
 18. Repo Settings > Secrets and variables > Actions:
-    - Secrets: `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID`, `SMTP_USER`, `SMTP_APP_PASSWORD` (Gmail app password)
+    - Secrets: `ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID (not needed: account_id is in bot/wrangler.toml)`, `SMTP_USER`, `SMTP_APP_PASSWORD` (Gmail app password)
     - Variable: `MEMBERS_URL`
 
     From then on, every push to `bot/` runs the tests and redeploys.
