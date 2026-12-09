@@ -306,3 +306,16 @@ def test_telegram_token_paste_mistakes_are_cleaned():
     from saathi.config import Config
     for raw in (" 123:ABC ", "bot123:ABC", '"123:ABC"', "123:ABC\n"):
         assert Config.from_env(SimpleNamespace(TELEGRAM_BOT_TOKEN=raw)).telegram_token == "123:ABC"
+
+
+def test_markdown_stripped_from_ai_reply(cfg, db, http):
+    http.claude_reply = "## Tip\n**English:** Thank you"
+    _, reply = tg(cfg, db, http, 72, "hello", 140)
+    assert "**" not in reply and "##" not in reply and "English: Thank you" in reply
+
+
+def test_no_payment_links_says_coming_soon(cfg, db, http):
+    from dataclasses import replace
+    from saathi.logic import plan_lines
+    bare = replace(cfg, payment_link="", monthly_link="", yearly_link="", travel_link="")
+    assert "coming soon" in plan_lines(bare, "tg-1")

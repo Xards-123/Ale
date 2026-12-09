@@ -68,7 +68,8 @@ def plan_lines(cfg, user_key: str) -> str:
     plans = [("Weekly", cfg.price_text, cfg.payment_link), ("Monthly", cfg.monthly_text, cfg.monthly_link),
              ("Yearly", cfg.yearly_text, cfg.yearly_link),
              ("Travel Saathi pass (one payment, no subscription)", cfg.travel_text, cfg.travel_link)]
-    return "\n".join(f"• {name}: {price}\n  👉 {pay_link(url, user_key)}" for name, price, url in plans if url)
+    lines = "\n".join(f"• {name}: {price}\n  👉 {pay_link(url, user_key)}" for name, price, url in plans if url)
+    return lines or "Paid plans are coming soon. / सशुल्क योजना छिट्टै आउँदैछ।"
 
 
 def welcome(cfg, user, user_key):

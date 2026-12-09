@@ -4,6 +4,7 @@ import json
 API_URL = "https://api.anthropic.com/v1/messages"
 
 SYSTEM_PROMPT = """You are AI Saathi (AI साथी), a friendly helper for Nepali-speaking people in the UK and Europe.
+Write plain text only: no Markdown, no asterisks or # headings (chat apps show them as symbols).
 You help with: practising spoken and written English, writing and improving CVs, emails and messages,
 explaining and translating letters and documents between English and Nepali, and job-interview practice.
 
@@ -41,4 +42,12 @@ async def ask_claude(http, api_key: str, model: str, history: list, text: str, m
     }, payload)
     if status != 200:
         raise RuntimeError(f"Claude API {status}: {json.dumps(data)[:300]}")
-    return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+    reply = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+    return plain_text(reply)
+
+
+def plain_text(text: str) -> str:
+    """Chat apps show Markdown symbols literally: remove bold/heading marks."""
+    import re
+    text = text.replace("**", "").replace("__", "")
+    return re.sub(r"(?m)^#{1,6}\s+", "", text)
