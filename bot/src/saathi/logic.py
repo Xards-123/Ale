@@ -1,6 +1,6 @@
 """The gate: who gets the AI chat, who gets the paywall. Channel-agnostic.
 
-Free commands (no Claude API cost): /start /help /subscribe /phrases /travel /quote (/motivation)
+Free commands (no Claude API cost): /start /help /subscribe /phrases /travel /quote (/motivation) /learn
 /status /manage /cancel /delete. Any other text goes to Claude, behind the trial/paywall gate.
 """
 import random
@@ -11,7 +11,7 @@ from .llm import ask_claude
 from .travel_kb import PHRASES, TRAVEL_KB, TRAVEL_RULES, is_travel_question
 
 COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete", "/phrases", "/travel",
-            "/quote", "/motivation")
+            "/quote", "/motivation", "/learn")
 
 # 10 Nepali motivational sayings, exactly as supplied by the owner. Served by /quote (free).
 QUOTES = [
@@ -26,14 +26,36 @@ QUOTES = [
     "वास्तविक नेतृत्व अगाडि हिँड्नुमा मात्र होइन, पछाडि परेकालाई पनि सँगै लिएर हिँड्नुमा हुन्छ।",
     "जीवन यस्तो जिउनु कि उपस्थितिले सम्मान पाओस्, अनुपस्थितिले अभाव महसुस गराओस् र कर्मले इतिहास बनाओस्।",
 ]
+
+# 10 sayings on learning, adapting to new places and using technology. Served by /learn (free).
+LEARN_QUOTES = [
+    "सिक्ने इच्छा भए ज्ञान कहिल्यै पुरानो हुँदैन।",
+    "नयाँ भाषा सिक्नु भनेको नयाँ संसार जित्नु हो।",
+    "प्रविधिलाई साथी बनाऊ, डर होइन।",
+    "आजको सानो प्रयासले भोलिको ठूलो परिवर्तन ल्याउँछ।",
+    "असफलता भनेको सिक्ने नयाँ अवसर हो।",
+    "विदेशको जीवन सजिलो बनाउन सधैं सिकिरहनु पर्छ।",
+    "ज्ञान बाँड्दा घट्दैन, बढ्छ।",
+    "आत्मविश्वास नै सफलताको पहिलो खुड्किलो हो।",
+    "समयको महत्व बुझ्नेले नै जीवनमा सफलता पाउँछ।",
+    "आफूलाई अपडेट राख्नु नै आजको आवश्यकता हो।",
+]
 _NEPALI_DIGITS = str.maketrans("0123456789", "०१२३४५६७८९")
 
 
-def quote_reply(args: list) -> str:
-    """/quote -> one random saying; /quote all -> all 10, numbered in Nepali digits."""
+def _sayings(items: list, args: list, cmd: str, icon: str) -> str:
+    """One random saying, or all of them numbered in Nepali digits when the user adds 'all'."""
     if args and args[0].lower() == "all":
-        return "\n".join(f"{str(i).translate(_NEPALI_DIGITS)}. {q}" for i, q in enumerate(QUOTES, 1))
-    return f"✨ {random.choice(QUOTES)}\n\n(/quote all → सबै १० वटा / all 10)"
+        return "\n".join(f"{str(i).translate(_NEPALI_DIGITS)}. {q}" for i, q in enumerate(items, 1))
+    return f"{icon} {random.choice(items)}\n\n({cmd} all → सबै {len(items)} वटा / all {len(items)})"
+
+
+def quote_reply(args: list) -> str:
+    return _sayings(QUOTES, args, "/quote", "✨")
+
+
+def learn_reply(args: list) -> str:
+    return _sayings(LEARN_QUOTES, args, "/learn", "📚")
 
 
 def pay_link(base: str, user_key: str) -> str:
@@ -61,7 +83,7 @@ def welcome(cfg, user, user_key):
         f"{trial_line}"
         "24/7 AI chat plans (cancel any time) / २४/७ AI च्याट योजना:\n"
         f"{plan_lines(cfg, user_key)}\n\n"
-        "Commands: /status /phrases /quote /travel /manage /delete /help"
+        "Commands: /status /phrases /quote /learn /travel /manage /delete /help"
     )
 
 
@@ -103,6 +125,8 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
         return PHRASES
     if cmd in ("/quote", "/motivation"):
         return quote_reply(args)
+    if cmd == "/learn":
+        return learn_reply(args)
     if cmd == "/travel":
         return TRAVEL_INTRO
     if cmd == "/status":

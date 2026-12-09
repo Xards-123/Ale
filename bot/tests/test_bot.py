@@ -268,3 +268,15 @@ def test_quote_random_and_all_cost_nothing(cfg, db, http):
     _, reply = tg(cfg, db, http, 70, "/phrases", 113)
     assert "धन्यवाद (dhanyabad)" in reply  # tourist phrases unchanged
     assert http.sent("anthropic.com") == []
+
+
+def test_learn_random_and_all_cost_nothing(cfg, db, http):
+    from saathi.logic import LEARN_QUOTES, QUOTES
+    _, reply = tg(cfg, db, http, 71, "/learn", 120)
+    assert any(q in reply for q in LEARN_QUOTES) and not any(q in reply for q in QUOTES)
+    _, reply = tg(cfg, db, http, 71, "/learn all", 121)
+    assert reply.count("\n") == 9 and reply.startswith("१. ") and "१०. " in reply
+    assert all(q in reply for q in LEARN_QUOTES)
+    _, reply = tg(cfg, db, http, 71, "/start", 122)
+    assert "/learn" in reply
+    assert http.sent("anthropic.com") == []
