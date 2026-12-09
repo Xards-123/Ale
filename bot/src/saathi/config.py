@@ -41,7 +41,8 @@ class Config:
     @classmethod
     def from_env(cls, env):
         return cls(
-            claude_key=_get(env, "ANTHROPIC_API_KEY"),
+            # Also accept "ANTHR0PIC_API_KEY" (zero, not O): the live secret was saved with that typo.
+            claude_key=_get(env, "ANTHROPIC_API_KEY") or _get(env, "ANTHR0PIC_API_KEY"),
             claude_model=_get(env, "CLAUDE_MODEL", "claude-sonnet-5-5"),
             stripe_webhook_secret=_get(env, "STRIPE_WEBHOOK_SECRET"),
             stripe_secret_key=_get(env, "STRIPE_SECRET_KEY"),
