@@ -147,6 +147,10 @@ async def telegram_setup(cfg, http, kids_bot=False):
     """Points Telegram at this bot using the bot's own stored token and secret (never shown).
     Safe to call repeatedly: it can only ever set the webhook to this bot's own URL."""
     token = cfg.kids_telegram_token if kids_bot else cfg.telegram_token
+    if kids_bot and token and token == cfg.telegram_token:
+        return _resp(400, {"ok": False, "description":
+                           "KIDS_TELEGRAM_BOT_TOKEN is the MAIN bot's token. Create a new bot in @BotFather "
+                           "(/newbot) and save ITS token. The main bot was not changed."})
     if not (token and cfg.telegram_secret and cfg.public_url):
         name = "KIDS_TELEGRAM_BOT_TOKEN" if kids_bot else "TELEGRAM_BOT_TOKEN"
         return _resp(500, {"ok": False, "description": f"{name}, TELEGRAM_SECRET or PUBLIC_URL missing"})
@@ -195,7 +199,7 @@ async def telegram_webhook(cfg, db, http, headers, body, now):
 
 async def kids_webhook(cfg, db, http, headers, body, now):
     """@Saathi_Kids_bot. Same secret header as the main bot; separate token and kid-safe logic."""
-    if not cfg.kids_telegram_token or not cfg.telegram_secret \
+    if not cfg.kids_telegram_token or cfg.kids_telegram_token == cfg.telegram_token or not cfg.telegram_secret \
             or headers.get("x-telegram-bot-api-secret-token") != cfg.telegram_secret:
         return _resp(403, "forbidden")
     update = json.loads(body)

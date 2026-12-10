@@ -409,3 +409,12 @@ def test_kids_empty_ai_answer_refunds_turn_and_alerts_owner(cfg, db, http):
     assert run(db.first("SELECT free_left FROM kids WHERE user_key='tg-86'"))["free_left"] == 3
     alerts = [c[3]["text"] for c in http.sent("api.telegram.org") if c[3].get("chat_id") == "999"]
     assert alerts and "no text" in alerts[-1] and "stop_reason" in alerts[-1]
+
+
+def test_kids_setup_refuses_main_bot_token(db, http):
+    from types import SimpleNamespace
+    from saathi.config import Config
+    same = Config.from_env(SimpleNamespace(TELEGRAM_BOT_TOKEN="123456:main", KIDS_TELEGRAM_BOT_TOKEN="123456:main",
+                                           TELEGRAM_SECRET="s", PUBLIC_URL="https://bot.example.dev"))
+    status, out, _ = run(route(same, db, http, "GET", "/kids/telegram/setup", "", {}, "", NOW))
+    assert status == 400 and "MAIN bot" in out and http.sent("setWebhook") == []
