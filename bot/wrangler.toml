@@ -12,7 +12,7 @@ database_id = "52d2ef8c-1d95-492a-95a5-0fbc0a0486ff"
 [vars]
 CLAUDE_MODEL = "claude-sonnet-5-5"
 PRICE_TEXT = "£2 a week"
-PAYMENT_LINK = ""                 # weekly subscription Payment Link, e.g. https://buy.stripe.com/abc123
+PAYMENT_LINK = "https://buy.stripe.com/test_8x25kD4Ip9XQ1J154bfbq00"                 # weekly subscription Payment Link, e.g. https://buy.stripe.com/abc123
 PRICE_TEXT_MONTHLY = "£6.99 a month"
 PAYMENT_LINK_MONTHLY = ""         # leave empty to hide this plan
 PRICE_TEXT_YEARLY = "£69 a year (2 months free)"
