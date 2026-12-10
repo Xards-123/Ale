@@ -498,3 +498,12 @@ def test_privacy_and_terms_pages(cfg, db, http):
             assert w in out, (path, w)
     _, reply = tg(cfg, db, http, 63, "/start", 330)
     assert "/privacy" in reply and "/terms" in reply
+
+
+def test_setup_sets_command_menus(cfg, db, http):
+    run(route(cfg, db, http, "GET", "/kids/telegram/setup", "", {}, "", NOW))
+    run(route(cfg, db, http, "GET", "/telegram/setup", "", {}, "", NOW))
+    menus = [c for c in http.calls if c[1].endswith("/setMyCommands")]
+    assert len(menus) == 2
+    assert any(m["command"] == "story" for m in menus[0][3]["commands"])
+    assert any(m["command"] == "subscribe" for m in menus[1][3]["commands"])

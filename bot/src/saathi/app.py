@@ -155,6 +155,29 @@ def _webhook_url(cfg, kids_bot=False):
     return cfg.public_url.rstrip("/") + ("/kids" if kids_bot else "") + "/telegram/webhook"
 
 
+MAIN_COMMANDS = [
+    ("start", "Welcome and menu / सुरु"),
+    ("subscribe", "Plans and prices / योजना र मूल्य"),
+    ("status", "My plan / मेरो योजना"),
+    ("manage", "Change or cancel plan / योजना रद्द"),
+    ("travel", "Nepal travel help / नेपाल यात्रा"),
+    ("phrases", "Nepali phrases / नेपाली वाक्य"),
+    ("quote", "Motivation / प्रेरणा"),
+    ("learn", "Learning sayings / सिकाइ"),
+    ("links", "YouTube, Instagram, WhatsApp"),
+    ("support", "Get help / सहयोग"),
+    ("delete", "Delete my chat data / डेटा मेटाउनुहोस्"),
+]
+KIDS_COMMANDS = [
+    ("story", "Bedtime story / कथा"),
+    ("help", "What I can do / मद्दत"),
+    ("name", "Change child's name / नाम बदल्नुहोस्"),
+    ("status", "Stories left and plan / योजना"),
+    ("delete", "Delete child's name / नाम मेटाउनुहोस्"),
+    ("start", "Start again / फेरि सुरु"),
+]
+
+
 async def telegram_setup(cfg, http, kids_bot=False):
     """Points Telegram at this bot using the bot's own stored token and secret (never shown).
     Safe to call repeatedly: it can only ever set the webhook to this bot's own URL."""
@@ -172,6 +195,11 @@ async def telegram_setup(cfg, http, kids_bot=False):
          "allowed_updates": ["message"], "drop_pending_updates": False})
     result = {"ok": bool(data.get("ok")), "description": str(data.get("description", ""))[:200],
               "token_looks_right": _token_shape_ok(token)}
+    if data.get("ok"):
+        cmds = KIDS_COMMANDS if kids_bot else MAIN_COMMANDS
+        _, d3 = await http.post_json(f"https://api.telegram.org/bot{token}/setMyCommands", {},
+                                     {"commands": [{"command": c, "description": d} for c, d in cmds]})
+        result["menu_set"] = bool((d3 or {}).get("ok"))
     if kids_bot and data.get("ok"):
         from .kids import BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION
         base = f"https://api.telegram.org/bot{token}"
