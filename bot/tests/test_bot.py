@@ -450,3 +450,10 @@ def test_premium_welcome_falls_back_to_kids_bot(cfg, db, http):
     assert run(db.first("SELECT status FROM users WHERE user_key='tg-88'"))["status"] == "active"
     last = http.sent("kidstoken")[-1]
     assert "Welcome to AI Saathi Premium!" in last[3]["text"] and last[3]["chat_id"] == "88"
+
+
+def test_stripe_status_shows_mode_but_never_the_key(cfg, db, http):
+    status, out, _ = run(route(cfg, db, http, "GET", "/stripe/status", "", {}, "", NOW))
+    data = json.loads(out) if isinstance(out, str) else out
+    assert status == 200 and data["secret_key"] in ("test", "missing", "live", "unknown")
+    assert (cfg.stripe_secret_key or "zz-none") not in json.dumps(data)

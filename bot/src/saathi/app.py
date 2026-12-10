@@ -96,6 +96,8 @@ async def route(cfg, db, http, method, path, query, headers, body, now):
         return await telegram_setup(cfg, http, kids_bot=True)
     if path == "/telegram/status":
         return await telegram_status(cfg, http)
+    if path == "/stripe/status":
+        return stripe_status(cfg)
     if path == "/whatsapp/webhook" and method == "GET":
         q = parse_qs(query)
         if q.get("hub.mode", [""])[0] == "subscribe" and q.get("hub.verify_token", [""])[0] == cfg.wa_verify_token \
@@ -176,6 +178,22 @@ async def telegram_setup(cfg, http, kids_bot=False):
         result["about_set"] = bool((d1 or {}).get("ok"))
         result["description_set"] = bool((d2 or {}).get("ok"))
     return _resp(200 if status == 200 else 502, result)
+
+
+def _key_mode(key):
+    for prefix, mode in (("sk_live_", "live"), ("rk_live_", "live (restricted)"),
+                         ("sk_test_", "test"), ("rk_test_", "test (restricted)")):
+        if (key or "").startswith(prefix):
+            return mode
+    return "missing" if not key else "unknown"
+
+
+def stripe_status(cfg):
+    """Says only which Stripe mode is set up. Never shows any key."""
+    links = [cfg.payment_link, cfg.monthly_link, cfg.yearly_link, cfg.travel_link]
+    return _resp(200, {"secret_key": _key_mode(cfg.stripe_secret_key),
+                       "webhook_secret_set": bool(cfg.stripe_webhook_secret),
+                       "links_mode": "test" if any("/test_" in (l or "") for l in links) else "live"})
 
 
 def _token_shape_ok(token):
