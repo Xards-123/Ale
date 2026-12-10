@@ -71,6 +71,8 @@ Format exactly like this, in plain text:
 
 💡 शिक्षा: <one short sentence in Nepali>"""
 
+STORY_WORDS = re.compile(r"\b(stor(y|ies)|bedtime|fairy ?tale)\b|कथा|कहानी|katha", re.IGNORECASE)
+
 NAME_OK = re.compile(r"^[A-Za-zऀ-ॿ][A-Za-zऀ-ॿ' -]{0,19}$")
 
 
@@ -172,6 +174,9 @@ async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_acc
                 f"Plans (one plan covers both bots):\n{plan_lines()}"]
     if cmd and cmd != "/story":
         return [help_text(name)]
+    if not cmd and STORY_WORDS.search(text):
+        # "Tell me a story about a kind elephant" / "कथा सुनाऊ" -> treat as /story with that wish
+        cmd, arg = "/story", text
     if not text:
         return ["Please type a question, or send /story 🌙"]
 

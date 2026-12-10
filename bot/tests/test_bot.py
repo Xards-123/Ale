@@ -387,3 +387,14 @@ def test_kids_setup_uses_kids_url(cfg, db, http):
     call = http.sent("setWebhook")[-1]
     assert "kidstoken" in call[1] and call[3]["url"] == "https://bot.example.dev/kids/telegram/webhook"
     assert "kidstoken" not in out
+
+
+def test_kids_story_request_without_slash_gets_full_story(cfg, db, http):
+    kid(cfg, db, http, 85, "/start", 250)
+    kid(cfg, db, http, 85, "Aarav", 251)
+    for i, words in enumerate(["Tell me a story about a kind little elephant", "हात्तीको कथा सुनाऊ"]):
+        kid(cfg, db, http, 85, words, 252 + i)
+        content = http.sent("anthropic.com")[-1][3]["messages"][-1]["content"]
+        assert "bedtime story" in content and "===" in content and words in content
+    kid(cfg, db, http, 85, "Why is the sky blue?", 260)
+    assert "bedtime story" not in http.sent("anthropic.com")[-1][3]["messages"][-1]["content"]
