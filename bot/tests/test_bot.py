@@ -116,9 +116,9 @@ def test_payment_failure_keeps_access_until_period_end(cfg, db, http):
                                 "data": {"object": {"customer": "cus_1"}}})
     assert "update your card" in http.sent("api.telegram.org")[-1][3]["text"]
     run(db.run("UPDATE users SET trial_left=0 WHERE user_key='tg-8'"))
-    _, reply = tg(cfg, db, http, 8, "hi", 40, now=NOW + 3600)
+    _, reply = tg(cfg, db, http, 8, "how are you", 40, now=NOW + 3600)
     assert reply == "Hello from Claude"
-    _, reply = tg(cfg, db, http, 8, "hi", 41, now=NOW + 9 * 86400)
+    _, reply = tg(cfg, db, http, 8, "how are you", 41, now=NOW + 9 * 86400)
     assert "free messages are used up" in reply
 
 
@@ -132,7 +132,7 @@ def test_manage_returns_billing_portal_link(cfg, db, http):
 
 
 def test_delete_wipes_history(cfg, db, http):
-    tg(cfg, db, http, 11, "hello", 60)
+    tg(cfg, db, http, 11, "how are you", 60)
     assert run(db.first("SELECT COUNT(*) AS n FROM history"))["n"] == 2
     _, reply = tg(cfg, db, http, 11, "/delete", 61)
     assert "deleted" in reply
@@ -140,9 +140,9 @@ def test_delete_wipes_history(cfg, db, http):
 
 
 def test_telegram_retry_does_not_reply_twice(cfg, db, http):
-    tg(cfg, db, http, 12, "hello", 70)
+    tg(cfg, db, http, 12, "how are you", 70)
     before = len(http.sent("api.telegram.org"))
-    status, _ = tg(cfg, db, http, 12, "hello", 70)
+    status, _ = tg(cfg, db, http, 12, "how are you", 70)
     assert len(http.sent("api.telegram.org")) == before
 
 
@@ -154,7 +154,7 @@ def test_telegram_wrong_secret(cfg, db, http):
 
 def test_claude_outage_apologises_and_alerts_owner(cfg, db, http):
     http.claude_status = 529
-    _, reply = tg(cfg, db, http, 13, "hello", 80)
+    _, reply = tg(cfg, db, http, 13, "how are you", 80)
     assert "something went wrong" in reply
     assert any(c[3]["chat_id"] == "999" for c in http.sent("api.telegram.org"))
 
@@ -310,7 +310,7 @@ def test_telegram_token_paste_mistakes_are_cleaned():
 
 def test_markdown_stripped_from_ai_reply(cfg, db, http):
     http.claude_reply = "## Tip\n**English:** Thank you"
-    _, reply = tg(cfg, db, http, 72, "hello", 140)
+    _, reply = tg(cfg, db, http, 72, "how are you", 140)
     assert "**" not in reply and "##" not in reply and "English: Thank you" in reply
 
 
@@ -457,3 +457,33 @@ def test_stripe_status_shows_mode_but_never_the_key(cfg, db, http):
     data = json.loads(out) if isinstance(out, str) else out
     assert status == 200 and data["secret_key"] in ("test", "missing", "live", "unknown")
     assert (cfg.stripe_secret_key or "zz-none") not in json.dumps(data)
+
+
+def test_plain_words_work_like_commands(cfg, db, http):
+    before = len(http.sent("anthropic.com"))
+    _, reply = tg(cfg, db, http, 61, "Subscribe", 300)
+    assert "buy.stripe.com" in reply or "test_abc" in reply
+    _, reply2 = tg(cfg, db, http, 61, "hi!", 301)
+    assert reply2 == reply or "AI Saathi" in reply2
+    _, reply3 = tg(cfg, db, http, 61, "status", 302)
+    assert "free plan" in reply3
+    assert len(http.sent("anthropic.com")) == before      # no AI call used
+    tg(cfg, db, http, 61, "I want to subscribe to the course", 303)
+    assert len(http.sent("anthropic.com")) == before + 1  # a real sentence still goes to the AI
+
+
+def test_ai_knows_about_plans(cfg, db, http):
+    tg(cfg, db, http, 62, "how much does premium cost per month?", 310)
+    assert "/subscribe" in http.sent("anthropic.com")[-1][3]["system"]
+
+
+def test_kids_plain_words(cfg, db, http):
+    _, out = kid(cfg, db, http, 89, "hi", 320)             # before a name: greet the parent, don't save "hi"
+    assert "first name or nickname" in out[-1]
+    _, out = kid(cfg, db, http, 89, "Start", 321)
+    assert "first name or nickname" in out[-1]
+    kid(cfg, db, http, 89, "Maya", 322)
+    _, out = kid(cfg, db, http, 89, "subscribe", 323)
+    assert "Free stories/answers left" in out[-1]
+    _, out = kid(cfg, db, http, 89, "menu", 324)
+    assert "/story" in out[-1]

@@ -181,6 +181,19 @@ def split_story(text: str) -> list:
     return parts[:2] if parts else [text]
 
 
+_KIDS_ALIASES = {
+    "/menu": ["start", "hi", "hii", "hello", "hey", "menu", "help", "namaste", "नमस्ते"],
+    "/status": ["status", "subscribe", "subscription", "plans", "plan", "price", "prices", "pay",
+                "premium", "upgrade", "buy", "membership", "सदस्यता"],
+}
+_KIDS_LOOKUP = {w: c for c, ws in _KIDS_ALIASES.items() for w in ws}
+
+
+def _kids_plain(text: str) -> str:
+    from .logic import plain_command
+    return plain_command(text, _KIDS_LOOKUP)
+
+
 async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_access, plan_lines) -> list:
     """Returns a list of messages to send. `has_access(now) -> bool` and `plan_lines() -> str` come from the main bot."""
     await ensure_tables(db)
@@ -188,8 +201,8 @@ async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_acc
     kid = await _kid(db, user_key, now)
     name = kid["child_name"]
     parts = text.split(maxsplit=1)
-    cmd = parts[0].split("@")[0].lower() if text.startswith("/") else ""
-    arg = parts[1].strip() if len(parts) > 1 and cmd else ""
+    cmd = parts[0].split("@")[0].lower() if text.startswith("/") else _kids_plain(text)
+    arg = parts[1].strip() if len(parts) > 1 and text.startswith("/") else ""
 
     if cmd == "/start" or (not name and kid["state"] != "need_name"):
         await db.run("UPDATE kids SET state='need_name' WHERE user_key=?", user_key)
@@ -201,7 +214,7 @@ async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_acc
         await db.run("UPDATE kids SET state='need_name' WHERE user_key=?", user_key)
         return ["What name should I use? / कुन नाम प्रयोग गरौं?"]
     if cmd in ("/help", "/menu"):
-        return [help_text(name)]
+        return [greet_parent()] if kid["state"] == "need_name" else [help_text(name)]
 
     # Waiting for the child's name
     if kid["state"] == "need_name":

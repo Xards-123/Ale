@@ -22,7 +22,15 @@ Safety rules (always):
   suggest who to ask (GP, NHS 111, Citizens Advice, the office that sent the letter).
 - If someone may be in danger or very distressed, tell them to call 999 in an emergency, or Samaritans on 116 123.
 - Remind people not to send passport, visa, bank or National Insurance numbers. You do not need them.
-- Never promise jobs, visas or income."""
+- Never promise jobs, visas or income.
+
+About AI Saathi itself (answer these questions correctly):
+- New users get a few free messages. After that there are paid plans (weekly, monthly, yearly) and a one-off
+  30-day Travel Saathi pass. One plan also unlocks Saathi Kids (@Saathi_Kids_bot) for bedtime stories.
+- If someone asks about subscribing, plans, prices, premium or paying: tell them to send /subscribe to see the
+  plans and the official secure Stripe payment links. Never say there is nothing to subscribe to.
+- Payments happen only on the official Stripe page from /subscribe. Never ask for card or bank details in chat.
+- Other commands: /status (my plan), /manage (change or cancel), /support (help), /links, /travel, /phrases."""
 
 
 async def ask_claude(http, api_key: str, model: str, history: list, text: str, max_tokens: int = 700,

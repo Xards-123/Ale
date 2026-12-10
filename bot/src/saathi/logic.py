@@ -127,6 +127,31 @@ TRAVEL_INTRO = (
 )
 
 
+# Plain words people type without the slash -> the real command (whole message only).
+_ALIASES = {
+    "/start": ["start", "hi", "hii", "hello", "hey", "menu", "help", "namaste", "namaskar", "नमस्ते", "नमस्कार", "सुरु"],
+    "/subscribe": ["subscribe", "subscription", "plans", "plan", "price", "prices", "pricing", "pay", "payment",
+                   "premium", "upgrade", "join", "buy", "membership", "सदस्यता", "भुक्तानी"],
+    "/status": ["status", "my plan", "my status"],
+    "/links": ["links", "link"],
+    "/support": ["support", "contact", "contact us"],
+    "/travel": ["travel"],
+    "/phrases": ["phrases"],
+    "/quote": ["quote", "motivation"],
+    "/learn": ["learn"],
+    "/manage": ["manage", "cancel", "unsubscribe"],
+}
+_ALIAS_LOOKUP = {w: cmd for cmd, words in _ALIASES.items() for w in words}
+
+
+def plain_command(text: str, lookup=None) -> str:
+    """'Subscribe' / 'hi!' / 'menu' -> '/subscribe' / '/start'. Returns '' if it is a normal message."""
+    import re
+    key = re.sub(r"[^\w\s\u0900-\u097F]", "", (text or "").lower()).strip()
+    key = " ".join(key.split())
+    return (lookup or _ALIAS_LOOKUP).get(key, "")
+
+
 async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, now: int,
                          email: str = "", portal=None) -> str:
     """Returns the reply to send. `portal` is an async fn(customer_id) -> url, for /manage."""
@@ -135,8 +160,8 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     link = pay_link(cfg.payment_link, user_key)
     parts = text.split()
     # "/quote@AISaathiBot" (Telegram groups) -> "/quote"
-    cmd = parts[0].split("@")[0].lower() if text.startswith("/") else ""
-    args = parts[1:]
+    cmd = parts[0].split("@")[0].lower() if text.startswith("/") else plain_command(text)
+    args = parts[1:] if text.startswith("/") else []
 
     if cmd in ("/start", "/help", "/subscribe"):
         return welcome(cfg, user, user_key)
