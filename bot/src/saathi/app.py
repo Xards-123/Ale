@@ -9,7 +9,7 @@ import hmac
 import json
 from urllib.parse import parse_qs
 
-from . import logic, store
+from . import kids, logic, store
 from .stripe_sig import member_change, verify_signature
 
 
@@ -20,9 +20,10 @@ def _resp(status, body, content_type="text/plain"):
 
 
 # ---------- outbound senders ----------
-async def send_telegram(cfg, http, chat_id, text):
-    if cfg.telegram_token:
-        await http.post_json(f"https://api.telegram.org/bot{cfg.telegram_token}/sendMessage", {},
+async def send_telegram(cfg, http, chat_id, text, token=None):
+    token = token or cfg.telegram_token
+    if token:
+        await http.post_json(f"https://api.telegram.org/bot{token}/sendMessage", {},
                              {"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": True})
 
 
@@ -82,6 +83,10 @@ async def route(cfg, db, http, method, path, query, headers, body, now):
         return await telegram_webhook(cfg, db, http, headers, body, now)
     if path == "/telegram/setup":
         return await telegram_setup(cfg, http)
+    if path == "/kids/telegram/webhook" and method == "POST":
+        return await kids_webhook(cfg, db, http, headers, body, now)
+    if path == "/kids/telegram/setup":
+        return await telegram_setup(cfg, http, kids_bot=True)
     if path == "/telegram/status":
         return await telegram_status(cfg, http)
     if path == "/whatsapp/webhook" and method == "GET":
@@ -134,22 +139,24 @@ async def _answer(cfg, db, http, user_key, channel, text, now, email=""):
         return "Sorry, something went wrong. Please try again in a few minutes. / माफ गर्नुहोस्, केही बेरपछि फेरि प्रयास गर्नुहोस्।"
 
 
-def _webhook_url(cfg):
-    return cfg.public_url.rstrip("/") + "/telegram/webhook"
+def _webhook_url(cfg, kids_bot=False):
+    return cfg.public_url.rstrip("/") + ("/kids" if kids_bot else "") + "/telegram/webhook"
 
 
-async def telegram_setup(cfg, http):
+async def telegram_setup(cfg, http, kids_bot=False):
     """Points Telegram at this bot using the bot's own stored token and secret (never shown).
     Safe to call repeatedly: it can only ever set the webhook to this bot's own URL."""
-    if not (cfg.telegram_token and cfg.telegram_secret and cfg.public_url):
-        return _resp(500, {"ok": False, "description": "TELEGRAM_BOT_TOKEN, TELEGRAM_SECRET or PUBLIC_URL missing"})
+    token = cfg.kids_telegram_token if kids_bot else cfg.telegram_token
+    if not (token and cfg.telegram_secret and cfg.public_url):
+        name = "KIDS_TELEGRAM_BOT_TOKEN" if kids_bot else "TELEGRAM_BOT_TOKEN"
+        return _resp(500, {"ok": False, "description": f"{name}, TELEGRAM_SECRET or PUBLIC_URL missing"})
     status, data = await http.post_json(
-        f"https://api.telegram.org/bot{cfg.telegram_token}/setWebhook", {},
-        {"url": _webhook_url(cfg), "secret_token": cfg.telegram_secret,
+        f"https://api.telegram.org/bot{token}/setWebhook", {},
+        {"url": _webhook_url(cfg, kids_bot), "secret_token": cfg.telegram_secret,
          "allowed_updates": ["message"], "drop_pending_updates": False})
     return _resp(200 if status == 200 else 502,
                  {"ok": bool(data.get("ok")), "description": str(data.get("description", ""))[:200],
-                  "token_looks_right": _token_shape_ok(cfg.telegram_token)})
+                  "token_looks_right": _token_shape_ok(token)})
 
 
 def _token_shape_ok(token):
@@ -183,6 +190,41 @@ async def telegram_webhook(cfg, db, http, headers, body, now):
     text = msg.get("text") or ""
     reply = await _answer(cfg, db, http, f"tg-{chat_id}", "telegram", text, now)
     await send_telegram(cfg, http, chat_id, reply)
+    return _resp(200, "ok")
+
+
+async def kids_webhook(cfg, db, http, headers, body, now):
+    """@Saathi_Kids_bot. Same secret header as the main bot; separate token and kid-safe logic."""
+    if not cfg.kids_telegram_token or not cfg.telegram_secret \
+            or headers.get("x-telegram-bot-api-secret-token") != cfg.telegram_secret:
+        return _resp(403, "forbidden")
+    update = json.loads(body)
+    msg = update.get("message") or {}
+    chat = msg.get("chat") or {}
+    chat_id = chat.get("id")
+    if not chat_id or chat.get("type", "private") != "private":
+        return _resp(200, "ok")  # private chats only: no groups for a children's bot
+    update_id = update.get("update_id")
+    if update_id is not None and not await store.mark_event_once(db, "inbound_seen", f"kids-{update_id}"):
+        return _resp(200, "duplicate")
+    user_key = f"tg-{chat_id}"
+    user = await store.get_or_create_user(db, user_key, "telegram", cfg.free_trial_messages)
+
+    async def has_access(t):
+        return await store.has_access(db, user, t)
+
+    if not msg.get("text"):
+        replies = ["Please type a message for now. Voice is coming soon! 🎤 / अहिलेलाई लेखेर पठाउनुहोस्।"]
+    else:
+        try:
+            replies = await kids.handle_kids(cfg, db, http, user_key, msg["text"], now, has_access,
+                                             lambda: logic.plan_lines(cfg, user_key))
+        except Exception as e:
+            await alert_owner(cfg, http, f"Saathi Kids error: {str(e)[:200]}")
+            replies = ["Oops! Saathi is having a little rest. Please try again in a few minutes. 🌙\n"
+                       "माफ गर्नुहोस्, केही बेरपछि फेरि प्रयास गर्नुहोस्।"]
+    for r in replies:
+        await send_telegram(cfg, http, chat_id, r, token=cfg.kids_telegram_token)
     return _resp(200, "ok")
 
 

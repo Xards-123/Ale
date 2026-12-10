@@ -26,13 +26,14 @@ Safety rules (always):
 
 
 async def ask_claude(http, api_key: str, model: str, history: list, text: str, max_tokens: int = 700,
-                     extra_system: str = "") -> str:
+                     extra_system: str = "", system: str = "") -> str:
+    """`system` replaces the adult SYSTEM_PROMPT entirely (used by the kids bot)."""
     messages = [{"role": h["role"], "content": h["content"]} for h in history]
     messages.append({"role": "user", "content": f"<message>\n{text[:3000]}\n</message>"})
     payload = {
         "model": model,
         "max_tokens": max_tokens,
-        "system": SYSTEM_PROMPT + ("\n\n" + extra_system if extra_system else ""),
+        "system": (system or SYSTEM_PROMPT) + ("\n\n" + extra_system if extra_system else ""),
         "messages": messages,
     }
     status, data = await http.post_json(API_URL, {

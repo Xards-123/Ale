@@ -46,6 +46,7 @@ class Config:
     github_token: str          # optional: fine-grained PAT, this repo only, Contents read/write
     github_repo: str           # optional: owner/repo whose member-paid.yml sends email welcomes
     public_url: str            # this bot's own address, for /telegram/setup
+    kids_telegram_token: str   # @Saathi_Kids_bot token (KIDS_TELEGRAM_BOT_TOKEN); empty = kids bot off
     youtube_url: str           # social links shown in /start, /links, /support (empty = hidden)
     whatsapp_url: str
     instagram_url: str
@@ -82,6 +83,7 @@ class Config:
             github_token=_get(env, "GITHUB_TOKEN"),
             github_repo=_get(env, "GITHUB_REPO"),
             public_url=_get(env, "PUBLIC_URL"),
+            kids_telegram_token=_clean_tg_token(_get(env, "KIDS_TELEGRAM_BOT_TOKEN")),
             youtube_url=_get(env, "YOUTUBE_URL"),
             whatsapp_url=_get(env, "WHATSAPP_URL"),
             instagram_url=_get(env, "INSTAGRAM_URL"),

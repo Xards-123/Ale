@@ -329,3 +329,61 @@ def test_start_shows_social_links_and_support_gives_whatsapp(cfg, db, http):
     _, reply = tg(cfg, db, http, 73, "/links", 152)
     assert "https://wa.me/440000" in reply
     assert http.sent("anthropic.com") == []
+
+
+# ---------- Saathi Kids ----------
+def kid(cfg, db, http, chat_id, text, update_id, now=NOW, chat_type="private"):
+    body = json.dumps({"update_id": update_id, "message": {"chat": {"id": chat_id, "type": chat_type}, "text": text}})
+    status, _, _ = run(route(cfg, db, http, "POST", "/kids/telegram/webhook", "",
+                             {"x-telegram-bot-api-secret-token": cfg.telegram_secret}, body, now))
+    return status, [c[3]["text"] for c in http.sent("kidstoken")]
+
+
+def test_kids_greets_parent_then_asks_childs_name(cfg, db, http):
+    _, out = kid(cfg, db, http, 80, "/start", 200)
+    assert "parents" in out[-1] and "first name or nickname" in out[-1]
+    _, out = kid(cfg, db, http, 80, "/story", 201)
+    assert "First, please tell me" in out[-1]           # no story before a name
+    _, out = kid(cfg, db, http, 80, "123 Fake Street", 202)
+    assert "letters only" in out[-1]                      # not a name: refused, not stored
+    _, out = kid(cfg, db, http, 80, "Aarav", 203)
+    assert "Aarav" in out[-1] and "/story" in out[-1]
+    assert http.sent("anthropic.com") == []
+
+
+def test_kids_story_is_kid_safe_bilingual_and_split(cfg, db, http):
+    kid(cfg, db, http, 81, "/start", 210)
+    kid(cfg, db, http, 81, "आरव", 211)                    # Devanagari name works
+    http.claude_reply = "🌙 The Kind Cloud\n\nStory...\n\n💡 Moral: Be kind.\n\n===\n\n🌙 दयालु बादल\n\nकथा...\n\n💡 शिक्षा: दयालु बन।"
+    _, out = kid(cfg, db, http, 81, "/story a brave elephant", 212)
+    call = http.sent("anthropic.com")[-1][3]
+    assert "children aged 5 to 10" in call["system"] and "AI Saathi (AI साथी), a friendly helper" not in call["system"]
+    assert "आरव" in call["messages"][-1]["content"] and "a brave elephant" in call["messages"][-1]["content"]
+    assert out[-2].startswith("🌙 The Kind Cloud") and out[-1].startswith("🌙 दयालु बादल")
+
+
+def test_kids_free_turns_then_paywall_and_groups_ignored(cfg, db, http):
+    kid(cfg, db, http, 82, "/start", 220)
+    kid(cfg, db, http, 82, "Maya", 221)
+    for i in range(3):
+        kid(cfg, db, http, 82, "Why is the sky blue?", 222 + i)
+    _, out = kid(cfg, db, http, 82, "/story", 230)
+    assert "free stories are used up" in out[-1] and "test_abc" in out[-1]
+    assert len(http.sent("anthropic.com")) == 3
+    before = len(http.sent("kidstoken"))
+    kid(cfg, db, http, 83, "/start", 231, chat_type="group")
+    assert len(http.sent("kidstoken")) == before
+
+
+def test_kids_delete_removes_name(cfg, db, http):
+    kid(cfg, db, http, 84, "/start", 240)
+    kid(cfg, db, http, 84, "Sita", 241)
+    kid(cfg, db, http, 84, "/delete", 242)
+    assert run(db.first("SELECT * FROM kids WHERE user_key='tg-84'")) is None
+
+
+def test_kids_setup_uses_kids_url(cfg, db, http):
+    status, out, _ = run(route(cfg, db, http, "GET", "/kids/telegram/setup", "", {}, "", NOW))
+    call = http.sent("setWebhook")[-1]
+    assert "kidstoken" in call[1] and call[3]["url"] == "https://bot.example.dev/kids/telegram/webhook"
+    assert "kidstoken" not in out
