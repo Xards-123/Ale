@@ -44,7 +44,8 @@ class FakeHttp:
     async def post_json(self, url, headers, payload):
         self.calls.append(("json", url, headers, payload))
         if "anthropic.com" in url:
-            return self.claude_status, {"content": [{"type": "text", "text": self.claude_reply}]}
+            reply = self.claude_reply.pop(0) if isinstance(self.claude_reply, list) else self.claude_reply
+            return self.claude_status, {"content": [{"type": "text", "text": reply}]}
         return 200, {"ok": True}
 
     async def post_form(self, url, headers, form):

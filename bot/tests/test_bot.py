@@ -356,7 +356,8 @@ def test_kids_story_is_kid_safe_bilingual_and_split(cfg, db, http):
     kid(cfg, db, http, 81, "आरव", 211)                    # Devanagari name works
     http.claude_reply = "🌙 The Kind Cloud\n\nStory...\n\n💡 Moral: Be kind.\n\n===\n\n🌙 दयालु बादल\n\nकथा...\n\n💡 शिक्षा: दयालु बन।"
     _, out = kid(cfg, db, http, 81, "/story a brave elephant", 212)
-    call = http.sent("anthropic.com")[-1][3]
+    call = http.sent("anthropic.com")[-2][3]   # [-1] is the Nepali editor pass
+    assert "Nepali language editor" in http.sent("anthropic.com")[-1][3]["system"]
     assert "children aged 5 to 10" in call["system"] and "AI Saathi (AI साथी), a friendly helper" not in call["system"]
     assert "आरव" in call["messages"][-1]["content"] and "a brave elephant" in call["messages"][-1]["content"]
     assert out[-2].startswith("🌙 The Kind Cloud") and out[-1].startswith("🌙 दयालु बादल")
@@ -418,3 +419,24 @@ def test_kids_setup_refuses_main_bot_token(db, http):
                                            TELEGRAM_SECRET="s", PUBLIC_URL="https://bot.example.dev"))
     status, out, _ = run(route(same, db, http, "GET", "/kids/telegram/setup", "", {}, "", NOW))
     assert status == 400 and "MAIN bot" in out and http.sent("setWebhook") == []
+
+
+def test_kids_story_nepali_is_proofread_before_sending(cfg, db, http):
+    kid(cfg, db, http, 86, "/start", 260)
+    kid(cfg, db, http, 86, "Ariana", 261)
+    draft = "🌙 The Firefly\n\nAriana helped a firefly.\n\n💡 Moral: Help others.\n\n===\n\n🌙 जुनकीरी\n\nअरियाना ने जुनकीरी को मदद गरी।\n\n💡 शिक्षा: अरूलाई मद्दत गर।"
+    fixed = "🌙 जुनकीरी\n\nअरियानाले जुनकीरीलाई मद्दत गरिन्।\n\n💡 शिक्षा: अरूलाई मद्दत गर।"
+    http.claude_reply = [draft, fixed]
+    _, out = kid(cfg, db, http, 86, "/story", 262)
+    assert out[-1] == fixed and out[-2].startswith("🌙 The Firefly")
+    check = http.sent("anthropic.com")[-1][3]
+    assert "Nepali language editor" in check["system"] and "अरियाना ने" in check["messages"][-1]["content"]
+
+
+def test_kids_story_keeps_original_nepali_if_editor_reply_is_bad(cfg, db, http):
+    kid(cfg, db, http, 87, "/start", 270)
+    kid(cfg, db, http, 87, "Maya", 271)
+    draft = "🌙 Kind Cloud\n\nStory.\n\n💡 Moral: Be kind.\n\n===\n\n🌙 दयालु बादल\n\nमाया दयालु थिई।\n\n💡 शिक्षा: दयालु बन।"
+    http.claude_reply = [draft, "Sure! Here is the corrected story in English."]
+    _, out = kid(cfg, db, http, 87, "/story", 272)
+    assert out[-1].startswith("🌙 दयालु बादल")

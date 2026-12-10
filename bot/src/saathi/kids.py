@@ -15,7 +15,8 @@ from .llm import ask_claude
 
 FREE_KIDS_TURNS = 3
 KIDS_DAILY_LIMIT = 10
-STORY_MAX_TOKENS = 4000     # English + Nepali (Devanagari uses many tokens); generous so it never cuts off
+STORY_MAX_TOKENS = 4000
+NEPALI_CHECK_MAX_TOKENS = 3000     # English + Nepali (Devanagari uses many tokens); generous so it never cuts off
 CHAT_MAX_TOKENS = 400
 
 KIDS_SYSTEM_PROMPT = """You are Saathi (साथी), a kind, cheerful helper for children aged 5 to 10 and their parents.
@@ -25,6 +26,9 @@ How you talk:
 - Very simple words and short sentences. Warm, encouraging and patient. Praise effort ("Great question!").
 - Use a few friendly emojis (1 to 3 per message), never more.
 - Reply in the language the child used. If they mix English and Nepali, you may too.
+- When you write Nepali: always Devanagari script, pure and natural standard Nepali as spoken by Nepali
+  families (not Hindi words or Hindi grammar, not romanised). Correct spelling, verb endings and
+  respectful forms. Check it carefully before answering.
 - Keep normal answers under 80 words. Ask one gentle question back to keep them curious.
 - Good topics: animals, nature, space, colours, numbers, letters, simple science, kindness, sharing,
   friendship, Nepali festivals and culture, healthy habits, school and learning.
@@ -67,9 +71,54 @@ Format exactly like this, in plain text:
 
 🌙 <Nepali title in Devanagari>
 
-<the same story in simple, natural Nepali (Devanagari), not a word-for-word translation>
+<the same story in pure, simple, natural Nepali (Devanagari only), as a Nepali parent would tell it aloud>
 
-💡 शिक्षा: <one short sentence in Nepali>"""
+💡 शिक्षा: <one short sentence in Nepali>
+
+Nepali quality rules (very important):
+- Pure standard Nepali in Devanagari. No Hindi words or Hindi grammar (for example use "तर" not "लेकिन",
+  "धेरै" not "बहुत", "बच्चा" not "बालक" style Hindi forms, "छ/थियो" not "है/था").
+- Keep the same events, names and moral as the English story. Write the child's name in Devanagari.
+- Correct spelling (हिज्जे), correct verb endings for the person and gender, and full stops as "।".
+- Read the Nepali again before you finish and fix any mistake."""
+
+NEPALI_CHECK_PROMPT = """You are a careful Nepali language editor (नेपाली भाषा सम्पादक) for a children's
+bedtime-story app (ages 5 to 10). You receive an English story and its Nepali version.
+
+Your job: return the Nepali version, corrected so it is perfect, pure, natural standard Nepali.
+- Devanagari only. Fix spelling (हिज्जे), grammar, verb endings, gender and honorific agreement, and punctuation (।).
+- Replace any Hindi words or Hindi grammar with proper Nepali. Remove any English words except the child's name if needed.
+- Make sure it tells the same story and the same moral as the English. Keep it simple for young children.
+- Keep the exact layout: first line "🌙 <title>", the story paragraphs, last line "💡 शिक्षा: <moral>".
+- Keep it gentle and kid-safe. Do not add anything new.
+
+Output ONLY the corrected Nepali story in plain text. No notes, no English, no explanations."""
+
+_DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+
+
+def _nepali_ok(original: str, fixed: str) -> bool:
+    """Only accept the editor's version if it is clearly a full Nepali story."""
+    if not fixed or "===" in fixed or "Moral" in fixed or "शिक्षा" not in fixed:
+        return False
+    letters = [c for c in fixed if c.isalpha()]
+    if not letters or len(_DEVANAGARI.findall(fixed)) < 0.8 * len(letters):
+        return False
+    return 0.6 * len(original) <= len(fixed) <= 1.6 * len(original)
+
+
+async def proofread_nepali(http, cfg, english: str, nepali: str) -> str:
+    """Second pass: a Nepali editor checks and corrects the Nepali story before the family sees it.
+    If anything goes wrong, the original Nepali is kept (the story is never lost)."""
+    try:
+        fixed = await ask_claude(http, cfg.claude_key, cfg.claude_model, [],
+                                 f"ENGLISH STORY:\n{english}\n\nNEPALI STORY TO CHECK AND CORRECT:\n{nepali}",
+                                 max_tokens=NEPALI_CHECK_MAX_TOKENS, system=NEPALI_CHECK_PROMPT)
+    except Exception as e:  # noqa: BLE001
+        print(f"Nepali check skipped: {e}")
+        return nepali
+    fixed = (fixed or "").strip()
+    return fixed if _nepali_ok(nepali, fixed) else nepali
 
 STORY_WORDS = re.compile(r"\b(stor(y|ies)|bedtime|fairy ?tale)\b|कथा|कहानी|katha", re.IGNORECASE)
 
@@ -195,7 +244,10 @@ async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_acc
             prompt = STORY_INSTRUCTIONS.format(name=name, topic=arg[:200] or "(none)")
             story = await ask_claude(http, cfg.claude_key, cfg.claude_model, [], prompt,
                                      max_tokens=STORY_MAX_TOKENS, system=KIDS_SYSTEM_PROMPT)
-            return split_story(story)
+            parts = split_story(story)
+            if len(parts) == 2:
+                parts[1] = await proofread_nepali(http, cfg, parts[0], parts[1])
+            return parts
         reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, [],
                                  f"The child is called {name}. Their message:\n{text}",
                                  max_tokens=CHAT_MAX_TOKENS, system=KIDS_SYSTEM_PROMPT)
