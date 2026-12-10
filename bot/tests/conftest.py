@@ -65,7 +65,8 @@ def cfg():
         DAILY_LIMIT="3", TELEGRAM_BOT_TOKEN="tgtoken", TELEGRAM_SECRET="tgsecret", OWNER_CHAT_ID="999",
         WA_TOKEN="watoken", WA_PHONE_NUMBER_ID="123", WA_APP_SECRET="wasecret", WA_VERIFY_TOKEN="verify",
         INTERNAL_TOKEN="internal", GITHUB_TOKEN="ghtoken", GITHUB_REPO="me/repo",
-        PUBLIC_URL="https://bot.example.dev/")
+        PUBLIC_URL="https://bot.example.dev/",
+        YOUTUBE_URL="https://youtube.com/@x", WHATSAPP_URL="https://wa.me/440000", INSTAGRAM_URL="https://instagram.com/x")
     return Config.from_env(env)
 
 

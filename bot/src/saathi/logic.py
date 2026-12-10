@@ -11,7 +11,7 @@ from .llm import ask_claude
 from .travel_kb import PHRASES, TRAVEL_KB, TRAVEL_RULES, is_travel_question
 
 COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete", "/phrases", "/travel",
-            "/quote", "/motivation", "/learn")
+            "/quote", "/motivation", "/learn", "/links", "/support")
 
 # 10 Nepali motivational sayings, exactly as supplied by the owner. Served by /quote (free).
 QUOTES = [
@@ -72,6 +72,23 @@ def plan_lines(cfg, user_key: str) -> str:
     return lines or "Paid plans are coming soon. / सशुल्क योजना छिट्टै आउँदैछ।"
 
 
+def links_menu(cfg) -> str:
+    items = [("▶️ YouTube (free weekly videos / साप्ताहिक भिडियो)", cfg.youtube_url),
+             ("📸 Instagram", cfg.instagram_url),
+             ("💬 WhatsApp (help / सहयोग)", cfg.whatsapp_url)]
+    lines = [f"{label}\n   {url}" for label, url in items if url]
+    return ("🔗 Follow AI Saathi / हामीलाई फलो गर्नुहोस्:\n" + "\n".join(lines)) if lines else ""
+
+
+def support_message(cfg) -> str:
+    if cfg.whatsapp_url:
+        return ("🙋 Need help? Message us on WhatsApp. We usually reply within a day.\n"
+                "सहयोग चाहिएमा WhatsApp मा सन्देश पठाउनुहोस्। प्रायः एक दिनभित्र जवाफ दिन्छौं।\n"
+                f"👉 {cfg.whatsapp_url}\n\n"
+                "Payments and cancelling: /manage · Your plan: /status")
+    return "Need help? Reply here and describe the problem. / समस्या यहीँ लेख्नुहोस्।"
+
+
 def welcome(cfg, user, user_key):
     trial = user["trial_left"]
     trial_line = (f"You can try {trial} free messages now. / अहिले {trial} वटा सन्देश निःशुल्क प्रयोग गर्न सक्नुहुन्छ।\n\n"
@@ -84,7 +101,8 @@ def welcome(cfg, user, user_key):
         f"{trial_line}"
         "24/7 AI chat plans (cancel any time) / २४/७ AI च्याट योजना:\n"
         f"{plan_lines(cfg, user_key)}\n\n"
-        "Commands: /status /phrases /quote /learn /travel /manage /delete /help"
+        + (f"{links_menu(cfg)}\n\n" if links_menu(cfg) else "")
+        + "Commands: /status /phrases /quote /learn /travel /links /support /manage /delete /help"
     )
 
 
@@ -128,6 +146,10 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
         return quote_reply(args)
     if cmd == "/learn":
         return learn_reply(args)
+    if cmd == "/links":
+        return links_menu(cfg) or "Links coming soon. / लिंकहरू छिट्टै आउँदैछन्।"
+    if cmd == "/support":
+        return support_message(cfg)
     if cmd == "/travel":
         return TRAVEL_INTRO
     if cmd == "/status":

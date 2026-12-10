@@ -46,6 +46,9 @@ class Config:
     github_token: str          # optional: fine-grained PAT, this repo only, Contents read/write
     github_repo: str           # optional: owner/repo whose member-paid.yml sends email welcomes
     public_url: str            # this bot's own address, for /telegram/setup
+    youtube_url: str           # social links shown in /start, /links, /support (empty = hidden)
+    whatsapp_url: str
+    instagram_url: str
 
     @classmethod
     def from_env(cls, env):
@@ -79,4 +82,7 @@ class Config:
             github_token=_get(env, "GITHUB_TOKEN"),
             github_repo=_get(env, "GITHUB_REPO"),
             public_url=_get(env, "PUBLIC_URL"),
+            youtube_url=_get(env, "YOUTUBE_URL"),
+            whatsapp_url=_get(env, "WHATSAPP_URL"),
+            instagram_url=_get(env, "INSTAGRAM_URL"),
         )

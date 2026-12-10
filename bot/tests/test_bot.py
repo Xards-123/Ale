@@ -319,3 +319,13 @@ def test_no_payment_links_says_coming_soon(cfg, db, http):
     from saathi.logic import plan_lines
     bare = replace(cfg, payment_link="", monthly_link="", yearly_link="", travel_link="")
     assert "coming soon" in plan_lines(bare, "tg-1")
+
+
+def test_start_shows_social_links_and_support_gives_whatsapp(cfg, db, http):
+    _, reply = tg(cfg, db, http, 73, "/start", 150)
+    assert "https://youtube.com/@x" in reply and "https://instagram.com/x" in reply and "/support" in reply
+    _, reply = tg(cfg, db, http, 73, "/support", 151)
+    assert "https://wa.me/440000" in reply
+    _, reply = tg(cfg, db, http, 73, "/links", 152)
+    assert "https://wa.me/440000" in reply
+    assert http.sent("anthropic.com") == []

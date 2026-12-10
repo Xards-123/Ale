@@ -26,6 +26,9 @@ FREE_TRIAL_MESSAGES = "3"         # set "0" for no free taster
 DAILY_LIMIT = "30"                # fair-use cap per paying user per day
 GITHUB_REPO = "Xards-123/Ale"     # repo whose member-paid.yml emails new members
 PUBLIC_URL = "https://ai-saathi-bot.alebsaa74.workers.dev"   # used by /telegram/setup
+YOUTUBE_URL = "https://www.youtube.com/@birbahaduryale"         # shown in /start and /links
+WHATSAPP_URL = "https://wa.me/447919333955"                     # shown in /start, /links and /support
+INSTAGRAM_URL = "https://www.instagram.com/feedcraft.uk/"
 GRAPH_VERSION = "v21.0"           # check the current version in Meta's dashboard
 
 # Secrets: never in this file. Set each with:  npx wrangler secret put NAME
