@@ -13,13 +13,13 @@ database_id = "52d2ef8c-1d95-492a-95a5-0fbc0a0486ff"
 [vars]
 CLAUDE_MODEL = "claude-sonnet-5-5"
 PRICE_TEXT = "£2 a week"
-PAYMENT_LINK = "https://buy.stripe.com/test_8x25kD4Ip9XQ1J154bfbq00"                 # weekly subscription Payment Link, e.g. https://buy.stripe.com/abc123
+PAYMENT_LINK = "https://buy.stripe.com/3cI8wOfLx5Yh2Pu4PZ6EU03"                 # weekly subscription Payment Link, e.g. https://buy.stripe.com/abc123
 PRICE_TEXT_MONTHLY = "£6.99 a month"
-PAYMENT_LINK_MONTHLY = "https://buy.stripe.com/test_cNidR98YF6LEbjBaovfbq01"         # leave empty to hide this plan
+PAYMENT_LINK_MONTHLY = "https://buy.stripe.com/cNidR86aX0DXeyc82b6EU02"         # leave empty to hide this plan
 PRICE_TEXT_YEARLY = "£69 a year (2 months free)"
-PAYMENT_LINK_YEARLY = "https://buy.stripe.com/test_3cI4gz3Elee62N554bfbq02"
+PAYMENT_LINK_YEARLY = "https://buy.stripe.com/28E6oGgPBfyRfCg3LV6EU01"
 TRAVEL_PASS_TEXT = "£9.99 for 30 days"
-TRAVEL_PASS_LINK = "https://buy.stripe.com/test_14AbJ1fn31rk1J18gnfbq03"             # ONE-OFF Payment Link (not a subscription) for the Travel Saathi pass
+TRAVEL_PASS_LINK = "https://buy.stripe.com/9B67sKbvh0DX1Lq2HR6EU00"             # ONE-OFF Payment Link (not a subscription) for the Travel Saathi pass
 TRAVEL_PASS_DAYS = "30"
 PORTAL_RETURN_URL = "https://www.instagram.com/feedcraft.uk/"
 FREE_TRIAL_MESSAGES = "3"         # set "0" for no free taster
