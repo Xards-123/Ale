@@ -398,3 +398,14 @@ def test_kids_story_request_without_slash_gets_full_story(cfg, db, http):
         assert "bedtime story" in content and "===" in content and words in content
     kid(cfg, db, http, 85, "Why is the sky blue?", 260)
     assert "bedtime story" not in http.sent("anthropic.com")[-1][3]["messages"][-1]["content"]
+
+
+def test_kids_empty_ai_answer_refunds_turn_and_alerts_owner(cfg, db, http):
+    kid(cfg, db, http, 86, "/start", 270)
+    kid(cfg, db, http, 86, "Aarav", 271)
+    http.claude_reply = ""
+    _, out = kid(cfg, db, http, 86, "/story", 272)
+    assert "Oops" in out[-1]
+    assert run(db.first("SELECT free_left FROM kids WHERE user_key='tg-86'"))["free_left"] == 3
+    alerts = [c[3]["text"] for c in http.sent("api.telegram.org") if c[3].get("chat_id") == "999"]
+    assert alerts and "no text" in alerts[-1] and "stop_reason" in alerts[-1]

@@ -15,7 +15,7 @@ from .llm import ask_claude
 
 FREE_KIDS_TURNS = 3
 KIDS_DAILY_LIMIT = 10
-STORY_MAX_TOKENS = 1600     # English + Nepali, about 150-220 words each
+STORY_MAX_TOKENS = 4000     # English + Nepali (Devanagari uses many tokens); generous so it never cuts off
 CHAT_MAX_TOKENS = 400
 
 KIDS_SYSTEM_PROMPT = """You are Saathi (साथी), a kind, cheerful helper for children aged 5 to 10 and their parents.
@@ -195,7 +195,7 @@ async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_acc
             prompt = STORY_INSTRUCTIONS.format(name=name, topic=arg[:200] or "(none)")
             story = await ask_claude(http, cfg.claude_key, cfg.claude_model, [], prompt,
                                      max_tokens=STORY_MAX_TOKENS, system=KIDS_SYSTEM_PROMPT)
-            return split_story(story) if story else ["Sorry, the story got lost! Please try /story again. 🌙"]
+            return split_story(story)
         reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, [],
                                  f"The child is called {name}. Their message:\n{text}",
                                  max_tokens=CHAT_MAX_TOKENS, system=KIDS_SYSTEM_PROMPT)

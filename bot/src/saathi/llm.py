@@ -43,7 +43,13 @@ async def ask_claude(http, api_key: str, model: str, history: list, text: str, m
     }, payload)
     if status != 200:
         raise RuntimeError(f"Claude API {status}: {json.dumps(data)[:300]}")
-    reply = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+    blocks = data.get("content", []) or []
+    reply = "".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
+    if not reply:
+        # Surface the real reason (e.g. max_tokens, refusal) to the owner alert and Cloudflare logs
+        info = f"stop_reason={data.get('stop_reason')} blocks={[b.get('type') for b in blocks]} usage={data.get('usage')}"
+        print(f"Claude returned no text: {info}")
+        raise RuntimeError(f"Claude returned no text ({info})"[:300])
     return plain_text(reply)
 
 
