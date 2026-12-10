@@ -3,6 +3,7 @@ main = "src/entry.py"
 account_id = "27757b6df87b9601f4e2fe871c5b6842"   # Cloudflare Account ID (not a secret)
 compatibility_flags = ["python_workers", "disable_python_external_sdk"]
 compatibility_date = "2026-11-14"
+keep_vars = true   # keep variables added in the Cloudflare dashboard when deploying
 
 [[d1_databases]]
 binding = "DB"
