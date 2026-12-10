@@ -204,3 +204,22 @@ async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_acc
         if not paid:  # don't use up a free turn when the AI is down
             await db.run("UPDATE kids SET free_left = free_left + 1 WHERE user_key=?", user_key)
         raise
+
+
+# Profile texts shown in Telegram (set by /kids/telegram/setup).
+BOT_SHORT_DESCRIPTION = ("Bilingual bedtime stories & kid-safe answers for ages 5\u201310. "
+                         "Made for parents to use with their children. \U0001F1EC\U0001F1E7\U0001F1F3\U0001F1F5")
+BOT_DESCRIPTION = (
+    "\U0001F44B Hello parents! Saathi Kids tells short bedtime stories in English and Nepali, "
+    "each with a gentle moral.\n\n"
+    "\U0001F468\u200D\U0001F469\u200D\U0001F467 Made for parents to use with children aged 5\u201310.\n"
+    "\U0001F319 Tap Start, type your child's first name, then send /story.\n"
+    "\U0001F512 We only save the first name. No chat history is kept.\n\n"
+    "\u0928\u092e\u0938\u094d\u0924\u0947 \u0905\u092d\u093f\u092d\u093e\u0935\u0915\u0939\u0930\u0942! "
+    "\u0905\u0902\u0917\u094d\u0930\u0947\u091c\u0940 \u0930 \u0928\u0947\u092a\u093e\u0932\u0940\u092e\u093e "
+    "\u091b\u094b\u091f\u093e \u0915\u0925\u093e\u0939\u0930\u0942, \u0930\u093e\u092e\u094d\u0930\u094b "
+    "\u0936\u093f\u0915\u094d\u0937\u093e\u0938\u0939\u093f\u0924\u0964 Start "
+    "\u0925\u093f\u091a\u094d\u0928\u0941\u0939\u094b\u0938\u094d, \u092c\u091a\u094d\u091a\u093e\u0915\u094b "
+    "\u0928\u093e\u092e \u0932\u0947\u0916\u094d\u0928\u0941\u0939\u094b\u0938\u094d, \u0905\u0928\u093f /story "
+    "\u092a\u0920\u093e\u0909\u0928\u0941\u0939\u094b\u0938\u094d\u0964"
+)

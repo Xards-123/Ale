@@ -158,9 +158,17 @@ async def telegram_setup(cfg, http, kids_bot=False):
         f"https://api.telegram.org/bot{token}/setWebhook", {},
         {"url": _webhook_url(cfg, kids_bot), "secret_token": cfg.telegram_secret,
          "allowed_updates": ["message"], "drop_pending_updates": False})
-    return _resp(200 if status == 200 else 502,
-                 {"ok": bool(data.get("ok")), "description": str(data.get("description", ""))[:200],
-                  "token_looks_right": _token_shape_ok(token)})
+    result = {"ok": bool(data.get("ok")), "description": str(data.get("description", ""))[:200],
+              "token_looks_right": _token_shape_ok(token)}
+    if kids_bot and data.get("ok"):
+        from .kids import BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION
+        base = f"https://api.telegram.org/bot{token}"
+        _, d1 = await http.post_json(f"{base}/setMyShortDescription", {},
+                                     {"short_description": BOT_SHORT_DESCRIPTION})
+        _, d2 = await http.post_json(f"{base}/setMyDescription", {}, {"description": BOT_DESCRIPTION})
+        result["about_set"] = bool((d1 or {}).get("ok"))
+        result["description_set"] = bool((d2 or {}).get("ok"))
+    return _resp(200 if status == 200 else 502, result)
 
 
 def _token_shape_ok(token):
