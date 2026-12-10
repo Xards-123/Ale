@@ -196,8 +196,12 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
 
 
 def activation_message(cfg) -> str:
-    return ("🎉 Payment received! Your 24/7 AI Saathi chat is now active. Send me anything.\n"
-            "🎉 भुक्तानी प्राप्त भयो! तपाईंको २४/७ AI साथी च्याट सुरु भयो। जे पनि सोध्नुहोस्।")
+    return ("🎉 Welcome to AI Saathi Premium!\n"
+            "Your payment is received. Unlimited 24/7 chat in AI Saathi and daily bedtime stories in "
+            "Saathi Kids are now unlocked. Send /status any time to see your plan.\n\n"
+            "🎉 AI साथी प्रिमियममा स्वागत छ!\n"
+            "भुक्तानी प्राप्त भयो। AI साथीमा २४/७ च्याट र Saathi Kids मा दैनिक कथाहरू अब खुला छन्। "
+            "आफ्नो योजना हेर्न जुनसुकै बेला /status पठाउनुहोस्।")
 
 
 def past_due_message(cfg) -> str:

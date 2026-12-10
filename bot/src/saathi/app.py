@@ -21,10 +21,13 @@ def _resp(status, body, content_type="text/plain"):
 
 # ---------- outbound senders ----------
 async def send_telegram(cfg, http, chat_id, text, token=None):
+    """Returns True if Telegram accepted the message."""
     token = token or cfg.telegram_token
-    if token:
-        await http.post_json(f"https://api.telegram.org/bot{token}/sendMessage", {},
-                             {"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": True})
+    if not token:
+        return False
+    _, data = await http.post_json(f"https://api.telegram.org/bot{token}/sendMessage", {},
+                                   {"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": True})
+    return bool((data or {}).get("ok"))
 
 
 async def send_whatsapp(cfg, http, to, text):
@@ -37,7 +40,11 @@ async def send_whatsapp(cfg, http, to, text):
 
 async def send_to_user_key(cfg, http, user_key, text):
     if user_key.startswith("tg-"):
-        await send_telegram(cfg, http, user_key[3:], text)
+        # One plan covers both bots. If the parent only ever used Saathi Kids, the main bot
+        # is not allowed to message them, so the welcome goes through the kids bot instead.
+        sent = await send_telegram(cfg, http, user_key[3:], text)
+        if not sent and cfg.kids_telegram_token and cfg.kids_telegram_token != cfg.telegram_token:
+            await send_telegram(cfg, http, user_key[3:], text, token=cfg.kids_telegram_token)
     elif user_key.startswith("wa-"):
         await send_whatsapp(cfg, http, user_key[3:], text)
     # email users get their welcome from member-paid.yml (GitHub Actions)

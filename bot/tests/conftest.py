@@ -40,12 +40,15 @@ class FakeHttp:
         self.calls = []
         self.claude_reply = "Hello from Claude"
         self.claude_status = 200
+        self.tg_blocked_tokens = set()   # bots the user never started (Telegram refuses to message them)
 
     async def post_json(self, url, headers, payload):
         self.calls.append(("json", url, headers, payload))
         if "anthropic.com" in url:
             reply = self.claude_reply.pop(0) if isinstance(self.claude_reply, list) else self.claude_reply
             return self.claude_status, {"content": [{"type": "text", "text": reply}]}
+        if any(f"bot{t}/sendMessage" in url for t in self.tg_blocked_tokens):
+            return 403, {"ok": False, "description": "Forbidden: bot can't initiate conversation with a user"}
         return 200, {"ok": True}
 
     async def post_form(self, url, headers, form):

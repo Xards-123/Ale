@@ -68,7 +68,7 @@ def test_payment_activates_and_notifies_on_telegram(cfg, db, http):
     assert (status, out) == (200, "processed")
     user = run(db.first("SELECT * FROM users WHERE user_key='tg-42'"))
     assert user["status"] == "active" and user["stripe_customer"] == "cus_1" and user["paid_until"] > NOW
-    assert "Payment received" in http.sent("api.telegram.org")[-1][3]["text"]
+    assert "Welcome to AI Saathi Premium!" in http.sent("api.telegram.org")[-1][3]["text"]
     gh = http.sent("api.github.com")[-1]
     assert gh[1].endswith("/repos/me/repo/dispatches") and gh[3]["event_type"] == "member_paid"
     assert gh[3]["client_payload"]["email"] == "ram@example.com"
@@ -440,3 +440,13 @@ def test_kids_story_keeps_original_nepali_if_editor_reply_is_bad(cfg, db, http):
     http.claude_reply = [draft, "Sure! Here is the corrected story in English."]
     _, out = kid(cfg, db, http, 87, "/story", 272)
     assert out[-1].startswith("🌙 दयालु बादल")
+
+
+def test_premium_welcome_falls_back_to_kids_bot(cfg, db, http):
+    kid(cfg, db, http, 88, "/start", 280)          # parent only ever used Saathi Kids
+    http.tg_blocked_tokens = {cfg.telegram_token}  # main bot may not message them
+    status, out, _ = stripe_call(cfg, db, http, checkout("tg-88"))
+    assert (status, out) == (200, "processed")
+    assert run(db.first("SELECT status FROM users WHERE user_key='tg-88'"))["status"] == "active"
+    last = http.sent("kidstoken")[-1]
+    assert "Welcome to AI Saathi Premium!" in last[3]["text"] and last[3]["chat_id"] == "88"
