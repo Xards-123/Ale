@@ -487,3 +487,14 @@ def test_kids_plain_words(cfg, db, http):
     assert "Free stories/answers left" in out[-1]
     _, out = kid(cfg, db, http, 89, "menu", 324)
     assert "/story" in out[-1]
+
+
+def test_privacy_and_terms_pages(cfg, db, http):
+    for path, words in (("/privacy", ["Privacy Policy", "24 hours", "ico.org.uk", "Anthropic", "Stripe"]),
+                        ("/terms", ["Terms of Service", "14 days", "£2.00", "£69.00", "30 days", "/manage"])):
+        status, out, ctype = run(route(cfg, db, http, "GET", path, "", {}, "", NOW))
+        assert status == 200 and ctype.startswith("text/html")
+        for w in words:
+            assert w in out, (path, w)
+    _, reply = tg(cfg, db, http, 63, "/start", 330)
+    assert "/privacy" in reply and "/terms" in reply

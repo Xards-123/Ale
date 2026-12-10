@@ -102,8 +102,16 @@ def welcome(cfg, user, user_key):
         "24/7 AI chat plans (cancel any time) / २४/७ AI च्याट योजना:\n"
         f"{plan_lines(cfg, user_key)}\n\n"
         + (f"{links_menu(cfg)}\n\n" if links_menu(cfg) else "")
-        + "Commands: /status /phrases /quote /learn /travel /links /support /manage /delete /help"
+        + "Commands: /status /phrases /quote /learn /travel /links /support /manage /delete /help\n\n"
+        + legal_links(cfg)
     )
+
+
+def legal_links(cfg) -> str:
+    base = (cfg.public_url or "").rstrip("/")
+    if not base:
+        return ""
+    return f"Privacy: {base}/privacy · Terms: {base}/terms"
 
 
 def paywall(cfg, user_key):
@@ -222,7 +230,7 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
 
 def activation_message(cfg) -> str:
     return ("🎉 Welcome to AI Saathi Premium!\n"
-            "Your payment is received. Unlimited 24/7 chat in AI Saathi and daily bedtime stories in "
+            "Your payment is received. 24/7 chat in AI Saathi and daily bedtime stories in "
             "Saathi Kids are now unlocked. Send /status any time to see your plan.\n\n"
             "🎉 AI साथी प्रिमियममा स्वागत छ!\n"
             "भुक्तानी प्राप्त भयो। AI साथीमा २४/७ च्याट र Saathi Kids मा दैनिक कथाहरू अब खुला छन्। "

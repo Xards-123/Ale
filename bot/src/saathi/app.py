@@ -84,6 +84,9 @@ async def route(cfg, db, http, method, path, query, headers, body, now):
     """headers: dict with lower-case keys. Returns (status, body, content_type)."""
     if path == "/health":
         return _resp(200, "ok")
+    if path in ("/privacy", "/terms") and method == "GET":
+        from .legal import PRIVACY_HTML, TERMS_HTML
+        return _resp(200, PRIVACY_HTML if path == "/privacy" else TERMS_HTML, "text/html; charset=utf-8")
     if path == "/stripe/webhook" and method == "POST":
         return await stripe_webhook(cfg, db, http, headers, body, now)
     if path == "/telegram/webhook" and method == "POST":

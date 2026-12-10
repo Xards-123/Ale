@@ -148,6 +148,9 @@ async def _kid(db, user_key: str, now: int) -> dict:
     return await db.first("SELECT * FROM kids WHERE user_key = ?", user_key)
 
 
+PUBLIC_BASE = "https://ai-saathi-bot.alebsaa74.workers.dev"
+
+
 def greet_parent() -> str:
     return (
         "Namaste! 🙏 Welcome to Saathi Kids. / नमस्ते! Saathi Kids मा स्वागत छ।\n\n"
@@ -159,6 +162,7 @@ def greet_parent() -> str:
         "No chats are saved. Send /delete any time to remove it.\n"
         "🔒 हामी बच्चाको पहिलो नाम वा उपनाम मात्र राख्छौं। /delete पठाएर जुनसुकै बेला हटाउन सकिन्छ।\n\n"
         "👉 What is your child's first name or nickname? / तपाईंको बच्चाको पहिलो नाम वा उपनाम के हो?"
+        + (f"\n\nPrivacy: {PUBLIC_BASE}/privacy · Terms: {PUBLIC_BASE}/terms" if PUBLIC_BASE else "")
     )
 
 
