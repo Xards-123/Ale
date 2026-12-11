@@ -248,7 +248,8 @@ async def telegram_status(cfg, http):
     info = data.get("result") or {}
     return _resp(200, {"connected": info.get("url") == _webhook_url(cfg) if cfg.public_url else False,
                        "url": info.get("url", ""), "pending": info.get("pending_update_count", 0),
-                       "last_error": str(info.get("last_error_message", ""))[:200]})
+                       "last_error": str(info.get("last_error_message", ""))[:200],
+                       "owner_chat_id_set": bool(cfg.owner_chat_id)})
 
 
 async def telegram_webhook(cfg, db, http, headers, body, now):
