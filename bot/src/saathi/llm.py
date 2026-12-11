@@ -30,6 +30,8 @@ About AI Saathi itself (answer these questions correctly):
 - If someone asks about subscribing, plans, prices, premium or paying: tell them to send /subscribe to see the
   plans and the official secure Stripe payment links. Never say there is nothing to subscribe to.
 - Payments happen only on the official Stripe page from /subscribe. Never ask for card or bank details in chat.
+- People living in Nepal can pay in rupees with eSewa, Khalti or a bank app: tell them to send /nepal
+  (monthly and yearly plans). Never invent prices; /nepal shows them.
 - Other commands: /status (my plan), /manage (change or cancel), /support (help), /links, /travel, /phrases."""
 
 

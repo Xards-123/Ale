@@ -1,0 +1,108 @@
+import json
+
+from conftest import run
+from saathi.app import route
+from saathi import store
+
+NOW = 1_800_000_000
+DAY = 24 * 3600
+
+
+def send(cfg, db, http, chat_id, update_id, text=None, photo=None, caption="", now=NOW, first_name="Ram"):
+    msg = {"chat": {"id": chat_id, "type": "private"}, "from": {"first_name": first_name}}
+    if text is not None:
+        msg["text"] = text
+    if photo:
+        msg["photo"] = [{"file_id": photo + "_small"}, {"file_id": photo}]
+        msg["caption"] = caption
+    body = json.dumps({"update_id": update_id, "message": msg})
+    return run(route(cfg, db, http, "POST", "/telegram/webhook", "",
+                     {"x-telegram-bot-api-secret-token": "tgsecret"}, body, now))
+
+
+def texts_to(http, chat_id):
+    return [c[3]["text"] for c in http.calls if c[1].endswith("/sendMessage") and str(c[3]["chat_id"]) == str(chat_id)]
+
+
+def photos_to(http, chat_id):
+    return [c[3]["photo"] for c in http.calls if c[1].endswith("/sendPhoto") and str(c[3]["chat_id"]) == str(chat_id)]
+
+
+def test_full_nepal_flow(cfg, db, http):
+    # owner saves the QR
+    send(cfg, db, http, 999, 1, photo="QR_FILE", caption="/setqr")
+    assert "QR saved" in texts_to(http, 999)[-1]
+    # customer asks
+    send(cfg, db, http, 55, 2, text="/nepal")
+    assert photos_to(http, 55) == ["QR_FILE"]
+    intro = texts_to(http, 55)[-1]
+    assert "NPR 399" in intro and "NPR 4,000" in intro and "screenshot" in intro
+    # customer sends proof -> owner gets photo + ready commands
+    send(cfg, db, http, 55, 3, photo="RECEIPT", caption="paid monthly")
+    assert photos_to(http, 999)[-1] == "RECEIPT"
+    note = texts_to(http, 999)[-1]
+    assert "/approve 55 monthly" in note and "Ram" in note
+    assert "received your screenshot" in texts_to(http, 55)[-1]
+    # owner approves -> customer unlocked for 30 days and welcomed
+    send(cfg, db, http, 999, 4, text="/approve 55 monthly")
+    assert "Approved tg-55" in texts_to(http, 999)[-1]
+    assert "Welcome to AI Saathi Premium" in texts_to(http, 55)[-1]
+    user = run(db.first("SELECT * FROM users WHERE user_key='tg-55'"))
+    assert user["status"] == "active" and user["paid_until"] == NOW + 30 * DAY
+    assert run(store.has_access(db, user, NOW + 29 * DAY))
+    assert not run(store.has_access(db, user, NOW + 31 * DAY))
+
+
+def test_yearly_adds_on_top_of_remaining_time(cfg, db, http):
+    send(cfg, db, http, 999, 1, text="/approve 55 monthly")
+    send(cfg, db, http, 999, 2, text="/approve 55 yearly", now=NOW + 10 * DAY)
+    user = run(db.first("SELECT paid_until FROM users WHERE user_key='tg-55'"))
+    assert user["paid_until"] == NOW + 30 * DAY + 365 * DAY
+
+
+def test_only_owner_can_approve(cfg, db, http):
+    send(cfg, db, http, 55, 1, text="/approve 55 yearly")
+    user = run(db.first("SELECT status FROM users WHERE user_key='tg-55'"))
+    assert user["status"] != "active"
+    assert "Unknown command" in texts_to(http, 55)[-1]
+
+
+def test_non_owner_cannot_set_qr(cfg, db, http):
+    send(cfg, db, http, 55, 1, photo="FAKE_QR", caption="/setqr")
+    send(cfg, db, http, 77, 2, text="/nepal")
+    assert photos_to(http, 77) == []
+
+
+def test_random_photo_is_not_forwarded(cfg, db, http):
+    send(cfg, db, http, 55, 1, photo="PRIVATE_LETTER")
+    assert photos_to(http, 999) == []
+    assert "text messages" in texts_to(http, 55)[-1]
+
+
+def test_proof_window_expires(cfg, db, http):
+    send(cfg, db, http, 55, 1, text="/nepal")
+    send(cfg, db, http, 55, 2, photo="LATE", now=NOW + 8 * DAY)
+    assert photos_to(http, 999) == []
+
+
+def test_reject_tells_customer(cfg, db, http):
+    send(cfg, db, http, 999, 1, text="/reject 55")
+    assert "couldn't confirm" in texts_to(http, 55)[-1]
+
+
+def test_bad_approve_usage(cfg, db, http):
+    send(cfg, db, http, 999, 1, text="/approve 55 weekly")
+    assert "Use:" in texts_to(http, 999)[-1]
+
+
+def test_plain_word_nepal_and_plans_mention_it(cfg, db, http):
+    send(cfg, db, http, 55, 1, text="esewa")
+    assert "NPR 399" in texts_to(http, 55)[-1]
+    send(cfg, db, http, 66, 2, text="/start")
+    assert "/nepal" in texts_to(http, 66)[-1]
+
+
+def test_manage_for_nepal_member(cfg, db, http):
+    send(cfg, db, http, 999, 1, text="/approve 55 monthly")
+    send(cfg, db, http, 55, 2, text="/manage")
+    assert "does not renew" in texts_to(http, 55)[-1]

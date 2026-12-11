@@ -50,6 +50,9 @@ class Config:
     youtube_url: str           # social links shown in /start, /links, /support (empty = hidden)
     whatsapp_url: str
     instagram_url: str
+    nepal_monthly_text: str    # Nepal plans, paid in rupees and approved by hand (/nepal)
+    nepal_yearly_text: str
+    nepal_pay_info: str        # optional extra text, e.g. "eSewa / Khalti name: ..." (set in Cloudflare)
 
     @classmethod
     def from_env(cls, env):
@@ -87,4 +90,7 @@ class Config:
             youtube_url=_get(env, "YOUTUBE_URL"),
             whatsapp_url=_get(env, "WHATSAPP_URL"),
             instagram_url=_get(env, "INSTAGRAM_URL"),
+            nepal_monthly_text=_get(env, "NEPAL_MONTHLY_TEXT", "NPR 399 for 30 days"),
+            nepal_yearly_text=_get(env, "NEPAL_YEARLY_TEXT", "NPR 4,000 for 1 year (opening offer)"),
+            nepal_pay_info=_get(env, "NEPAL_PAY_INFO"),
         )

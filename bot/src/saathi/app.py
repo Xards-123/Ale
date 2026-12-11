@@ -9,7 +9,7 @@ import hmac
 import json
 from urllib.parse import parse_qs
 
-from . import kids, logic, store
+from . import kids, logic, nepal, store
 from .stripe_sig import member_change, verify_signature
 
 
@@ -27,6 +27,12 @@ async def send_telegram(cfg, http, chat_id, text, token=None):
         return False
     _, data = await http.post_json(f"https://api.telegram.org/bot{token}/sendMessage", {},
                                    {"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": True})
+    return bool((data or {}).get("ok"))
+
+
+async def send_telegram_photo(cfg, http, chat_id, file_id, caption=""):
+    _, data = await http.post_json(f"https://api.telegram.org/bot{cfg.telegram_token}/sendPhoto", {},
+                                   {"chat_id": chat_id, "photo": file_id, "caption": caption[:1000]})
     return bool((data or {}).get("ok"))
 
 
@@ -159,6 +165,7 @@ MAIN_COMMANDS = [
     ("start", "Welcome and menu / सुरु"),
     ("subscribe", "Plans and prices / योजना र मूल्य"),
     ("status", "My plan / मेरो योजना"),
+    ("nepal", "Pay in rupees (Nepal) / नेपालबाट भुक्तानी"),
     ("manage", "Change or cancel plan / योजना रद्द"),
     ("travel", "Nepal travel help / नेपाल यात्रा"),
     ("phrases", "Nepali phrases / नेपाली वाक्य"),
@@ -256,7 +263,43 @@ async def telegram_webhook(cfg, db, http, headers, body, now):
     if update_id is not None and not await store.mark_event_once(db, "inbound_seen", f"tg-{update_id}"):
         return _resp(200, "duplicate")
     text = msg.get("text") or ""
-    reply = await _answer(cfg, db, http, f"tg-{chat_id}", "telegram", text, now)
+    user_key = f"tg-{chat_id}"
+    is_owner = bool(cfg.owner_chat_id) and str(chat_id) == cfg.owner_chat_id
+    photos = msg.get("photo") or []
+    caption = (msg.get("caption") or "").strip()
+    word = text.split()[0].split("@")[0].lower() if text.startswith("/") else logic.plain_command(text)
+
+    # Owner tools: /setqr (photo caption), /approve, /reject
+    if is_owner and photos and caption.lower().startswith("/setqr"):
+        await nepal.set_setting(db, "nepal_qr", photos[-1]["file_id"])
+        await send_telegram(cfg, http, chat_id, "✅ Nepal payment QR saved. Customers see it when they send /nepal.")
+        return _resp(200, "ok")
+    if is_owner and word in ("/approve", "/reject"):
+        reply, target, note = await nepal.owner_command(db, word, text.split()[1:], now)
+        if target and note:
+            await send_to_user_key(cfg, http, target, note)
+        await send_telegram(cfg, http, chat_id, reply)
+        return _resp(200, "ok")
+
+    if word == "/nepal":
+        qr, intro = await nepal.start(cfg, db, user_key, now)
+        if qr:
+            await send_telegram_photo(cfg, http, chat_id, qr, "AI Saathi payment QR / भुक्तानी QR")
+        await send_telegram(cfg, http, chat_id, intro)
+        return _resp(200, "ok")
+
+    if photos:
+        if await nepal.accepts_proof(db, user_key, now) and cfg.owner_chat_id:
+            sender = msg.get("from") or {}
+            name = " ".join(x for x in (sender.get("first_name", ""), sender.get("last_name", "")) if x)
+            await send_telegram_photo(cfg, http, cfg.owner_chat_id, photos[-1]["file_id"], caption)
+            await send_telegram(cfg, http, cfg.owner_chat_id, nepal.owner_note(user_key, name))
+            await send_telegram(cfg, http, chat_id, nepal.PROOF_THANKS)
+        else:
+            await send_telegram(cfg, http, chat_id, nepal.NO_PHOTOS)
+        return _resp(200, "ok")
+
+    reply = await _answer(cfg, db, http, user_key, "telegram", text, now)
     await send_telegram(cfg, http, chat_id, reply)
     return _resp(200, "ok")
 

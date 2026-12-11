@@ -143,6 +143,8 @@ supervising its use. We design the stories and answers to be gentle and child-sa
 <tr><td>Monthly</td><td>£6.99 per month</td><td>Renews every month until you cancel</td></tr>
 <tr><td>Yearly</td><td>£69.00 per year</td><td>Renews every year until you cancel</td></tr>
 <tr><td>Travel Saathi pass</td><td>£9.99 one payment</td><td>30 days of access. Does not renew.</td></tr>
+<tr><td>Nepal Monthly (paid in Nepal)</td><td>NPR 399</td><td>30 days, paid by eSewa, Khalti or bank QR. Does not renew.</td></tr>
+<tr><td>Nepal Yearly (paid in Nepal)</td><td>NPR 4,000 (opening offer)</td><td>1 year, paid by eSewa, Khalti or bank QR. Does not renew.</td></tr>
 </table>
 <p>New users get a small number of free messages first. One paid plan unlocks both AI Saathi and Saathi Kids.
 Prices are in British pounds (GBP). Payments are taken securely by Stripe.</p>

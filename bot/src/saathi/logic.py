@@ -11,7 +11,7 @@ from .llm import ask_claude
 from .travel_kb import PHRASES, TRAVEL_KB, TRAVEL_RULES, is_travel_question
 
 COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete", "/phrases", "/travel",
-            "/quote", "/motivation", "/learn", "/links", "/support")
+            "/quote", "/motivation", "/learn", "/links", "/support", "/nepal", "/myid")
 
 # 10 Nepali motivational sayings, exactly as supplied by the owner. Served by /quote (free).
 QUOTES = [
@@ -69,7 +69,10 @@ def plan_lines(cfg, user_key: str) -> str:
              ("Yearly", cfg.yearly_text, cfg.yearly_link),
              ("Travel Saathi pass (one payment, no subscription)", cfg.travel_text, cfg.travel_link)]
     lines = "\n".join(f"• {name}: {price}\n  👉 {pay_link(url, user_key)}" for name, price, url in plans if url)
-    return lines or "Paid plans are coming soon. / सशुल्क योजना छिट्टै आउँदैछ।"
+    if not lines:
+        return "Paid plans are coming soon. / सशुल्क योजना छिट्टै आउँदैछ।"
+    return (lines + f"\n🇳🇵 Living in Nepal? Pay in rupees ({cfg.nepal_monthly_text}): send /nepal to "
+            "@Nepali_Saathi_bot / नेपालमा हुनुहुन्छ? रुपैयाँमा तिर्न /nepal पठाउनुहोस्।")
 
 
 def links_menu(cfg) -> str:
@@ -102,7 +105,7 @@ def welcome(cfg, user, user_key):
         "24/7 AI chat plans (cancel any time) / २४/७ AI च्याट योजना:\n"
         f"{plan_lines(cfg, user_key)}\n\n"
         + (f"{links_menu(cfg)}\n\n" if links_menu(cfg) else "")
-        + "Commands: /status /phrases /quote /learn /travel /links /support /manage /delete /help\n\n"
+        + "Commands: /status /nepal /phrases /quote /learn /travel /links /support /manage /delete /help\n\n"
         + legal_links(cfg)
     )
 
@@ -148,6 +151,7 @@ _ALIASES = {
     "/quote": ["quote", "motivation"],
     "/learn": ["learn"],
     "/manage": ["manage", "cancel", "unsubscribe"],
+    "/nepal": ["nepal", "esewa", "khalti", "fonepay", "npr", "rupees", "नेपाल", "रुपैयाँ"],
 }
 _ALIAS_LOOKUP = {w: cmd for cmd, words in _ALIASES.items() for w in words}
 
@@ -190,7 +194,15 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
             return (f"✅ Your AI Saathi access is active until {_date(user['paid_until'])}. "
                     "/ तपाईंको पहुँच सक्रिय छ।")
         return f"You are on the free plan. / तपाईं निःशुल्क योजनामा हुनुहुन्छ।\n{plan_lines(cfg, user_key)}"
+    if cmd == "/myid":
+        return f"Your chat ID: {user_key[3:] if user_key.startswith('tg-') else user_key}"
+    if cmd == "/nepal":  # Telegram handles /nepal itself (it sends the QR photo); other channels get text
+        return "🇳🇵 Paying from Nepal? Open @Nepali_Saathi_bot on Telegram and send /nepal."
     if cmd in ("/manage", "/cancel"):
+        if not user["stripe_customer"] and await store.has_access(db, user, now):
+            return (f"Your Nepal plan is active until {_date(user['paid_until'])}. It does not renew by itself, "
+                    "so there is nothing to cancel. Pay again with /nepal before it ends.\n"
+                    f"तपाईंको योजना {_date(user['paid_until'])} सम्म सक्रिय छ। आफैं नवीकरण हुँदैन।")
         if user["stripe_customer"] and portal:
             url = await portal(user["stripe_customer"])
             return ("Manage or cancel your membership here (link works for a short time):\n"
