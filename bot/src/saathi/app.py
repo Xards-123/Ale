@@ -271,7 +271,11 @@ async def telegram_webhook(cfg, db, http, headers, body, now):
     word = text.split()[0].split("@")[0].lower() if text.startswith("/") else logic.plain_command(text)
 
     # Owner tools: /setqr (photo caption), /approve, /reject
-    if is_owner and photos and caption.lower().startswith("/setqr"):
+    if is_owner and not photos and text.strip().lower().lstrip("/").startswith("setqr"):
+        await send_telegram(cfg, http, chat_id, "📷 Almost! Send the QR as a PHOTO (tap 📎 → Photo) and type /setqr "
+                            "in the photo's caption box, in the same message.")
+        return _resp(200, "ok")
+    if is_owner and photos and caption.lower().lstrip("/").startswith("setqr"):
         await nepal.set_setting(db, "nepal_qr", photos[-1]["file_id"])
         await send_telegram(cfg, http, chat_id, "✅ Nepal payment QR saved. Customers see it when they send /nepal.")
         return _resp(200, "ok")

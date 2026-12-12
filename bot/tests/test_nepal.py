@@ -154,3 +154,10 @@ def test_whatsapp_paid_without_nepal_goes_to_ai(cfg, db, http):
 def test_whatsapp_image_asks_for_text(cfg, db, http):
     wa(cfg, db, http, "m1", mtype="image")
     assert "PAID" in wa_texts(http)[-1]
+
+
+def test_owner_setqr_without_slash_and_text_only_hint(cfg, db, http):
+    send(cfg, db, http, 999, 1, text="setqr")
+    assert "PHOTO" in texts_to(http, 999)[-1]
+    send(cfg, db, http, 999, 2, photo="QR2", caption="setqr")
+    assert "QR saved" in texts_to(http, 999)[-1]
