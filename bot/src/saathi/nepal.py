@@ -84,9 +84,11 @@ NO_PHOTOS = ("I can only read text messages for now. Please type your question. 
              "Paying from Nepal? Send /nepal first. / नेपालबाट भुक्तानी? पहिले /nepal पठाउनुहोस्।")
 
 
-def owner_note(user_key: str, name: str) -> str:
-    chat = user_key[3:]
-    return (f"🇳🇵 Nepal payment proof from {name or 'a customer'} ({user_key}).\n"
+def owner_note(user_key: str, name: str, detail: str = "") -> str:
+    chat = user_key[3:] if user_key.startswith("tg-") else user_key
+    where = "WhatsApp" if user_key.startswith("wa-") else "Telegram"
+    extra = f"\nThey wrote: {detail[:300]}" if detail else ""
+    return (f"🇳🇵 Nepal payment proof ({where}) from {name or 'a customer'} ({user_key}).{extra}\n"
             "Check your bank app first, then send one of these:\n"
             f"/approve {chat} monthly\n/approve {chat} yearly\n/reject {chat}")
 
@@ -94,7 +96,8 @@ def owner_note(user_key: str, name: str) -> str:
 async def approve(db, user_key: str, plan: str, now: int) -> int:
     """Adds 30 or 365 days. Returns the new paid_until."""
     days = PLANS[plan]
-    await db.run("INSERT OR IGNORE INTO users (user_key, channel) VALUES (?, 'telegram')", user_key)
+    channel = "whatsapp" if user_key.startswith("wa-") else "telegram"
+    await db.run("INSERT OR IGNORE INTO users (user_key, channel) VALUES (?, ?)", user_key, channel)
     row = await db.first("SELECT paid_until FROM users WHERE user_key = ?", user_key)
     start_at = max(now, (row or {}).get("paid_until", 0) or 0)
     until = start_at + days * 24 * 3600
@@ -119,8 +122,10 @@ REJECTED = ("Sorry, we couldn't confirm your payment. Please check it and send a
 
 
 def parse_target(arg: str) -> str:
-    """'123', 'tg-123' -> 'tg-123'; anything else -> ''."""
+    """'123', 'tg-123' -> 'tg-123'; 'wa-9779812345678' -> WhatsApp; anything else -> ''."""
     a = (arg or "").strip()
+    if a.startswith("wa-"):
+        return a if a[3:].isdigit() else ""
     if a.startswith("tg-"):
         a = a[3:]
     return f"tg-{a}" if a.lstrip("-").isdigit() else ""
@@ -140,3 +145,30 @@ async def owner_command(db, cmd: str, args: list, now: int) -> tuple:
             return "Use: /reject <id>", "", ""
         return f"❌ Rejected {target}. They were asked to try again.", target, REJECTED
     return "", "", ""
+
+
+# ---------- WhatsApp: no QR photo yet; customers pay to NEPAL_PAY_INFO and reply PAID <transaction ID> ----------
+def whatsapp_intro(cfg) -> str:
+    pay = cfg.nepal_pay_info or "Ask us with /support for the payment details. / भुक्तानी विवरणका लागि /support लेख्नुहोस्।"
+    return (
+        "🇳🇵 Pay in Nepali rupees / नेपाली रुपैयाँमा भुक्तानी\n\n"
+        f"{plans_text(cfg)}\n\n"
+        f"1️⃣ Pay with eSewa, Khalti or any bank app to: {pay}\n"
+        "2️⃣ Then reply here: PAID and your transaction ID, e.g. PAID 1A2B3C monthly\n"
+        "3️⃣ We check it and unlock Premium, usually within a few hours.\n\n"
+        "१️⃣ eSewa, Khalti वा बैंक एपबाट माथिको खातामा तिर्नुहोस्।\n"
+        "२️⃣ त्यसपछि यहाँ PAID र कारोबार नम्बर लेख्नुहोस्।\n"
+        "३️⃣ हामी जाँचेर केही घण्टाभित्र प्रिमियम खोलिदिन्छौं।\n\n"
+        "This plan does not renew by itself. Never send card numbers or passwords."
+    )
+
+
+def is_paid_reply(text: str) -> bool:
+    t = (text or "").strip().lower()
+    return t.startswith("paid") or t.startswith("तिरें") or t.startswith("तिरेँ")
+
+
+WA_THANKS = ("🙏 Thank you! We received your payment details. We'll check and unlock Premium soon, "
+             "usually within a few hours.\n🙏 धन्यवाद! भुक्तानी जाँचेर छिट्टै प्रिमियम खोलिदिन्छौं।")
+WA_NO_IMAGES = ("Please type your message. To confirm a Nepal payment, reply PAID and your transaction ID.\n"
+                "कृपया लेखेर पठाउनुहोस्। भुक्तानी पुष्टि गर्न PAID र कारोबार नम्बर लेख्नुहोस्।")

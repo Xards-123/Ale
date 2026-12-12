@@ -112,3 +112,45 @@ def test_system_prompt_has_neutrality_rule():
     from saathi.llm import SYSTEM_PROMPT
     assert "I do not give political opinions" in SYSTEM_PROMPT
     assert "Never repeat or confirm rumours" in SYSTEM_PROMPT
+
+
+import hashlib
+import hmac
+
+
+def wa(cfg, db, http, mid, body_text=None, mtype="text", sender="9779800000001", now=NOW):
+    m = {"id": mid, "from": sender, "type": mtype}
+    if body_text is not None:
+        m["text"] = {"body": body_text}
+    body = json.dumps({"entry": [{"changes": [{"value": {
+        "contacts": [{"profile": {"name": "Sita"}}], "messages": [m]}}]}]})
+    sig = hmac.new(b"wasecret", body.encode(), hashlib.sha256).hexdigest()
+    return run(route(cfg, db, http, "POST", "/whatsapp/webhook", "", {"x-hub-signature-256": f"sha256={sig}"}, body, now))
+
+
+def wa_texts(http, to="9779800000001"):
+    return [c[3]["text"]["body"] for c in http.calls if "graph.facebook.com" in c[1] and c[3].get("to") == to]
+
+
+def test_whatsapp_nepal_flow(cfg, db, http):
+    wa(cfg, db, http, "m1", "nepal")
+    assert "NPR 399" in wa_texts(http)[-1] and "PAID" in wa_texts(http)[-1]
+    wa(cfg, db, http, "m2", "PAID 9XK2 monthly")
+    note = texts_to(http, 999)[-1]
+    assert "WhatsApp" in note and "Sita" in note and "PAID 9XK2" in note
+    assert "/approve wa-9779800000001 monthly" in note
+    assert "received your payment details" in wa_texts(http)[-1]
+    send(cfg, db, http, 999, 50, text="/approve wa-9779800000001 monthly")
+    assert "Welcome to AI Saathi Premium" in wa_texts(http)[-1]
+    user = run(db.first("SELECT status, channel FROM users WHERE user_key='wa-9779800000001'"))
+    assert user == {"status": "active", "channel": "whatsapp"}
+
+
+def test_whatsapp_paid_without_nepal_goes_to_ai(cfg, db, http):
+    wa(cfg, db, http, "m1", "paid my bill today, what next?")
+    assert texts_to(http, 999) == []
+
+
+def test_whatsapp_image_asks_for_text(cfg, db, http):
+    wa(cfg, db, http, "m1", mtype="image")
+    assert "PAID" in wa_texts(http)[-1]

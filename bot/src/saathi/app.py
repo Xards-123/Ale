@@ -353,7 +353,21 @@ async def whatsapp_webhook(cfg, db, http, headers, body, now):
         return _resp(200, "duplicate")
     sender = msg.get("from", "")
     text = (msg.get("text") or {}).get("body", "") if msg.get("type") == "text" else ""
-    reply = await _answer(cfg, db, http, f"wa-{sender}", "whatsapp", text, now)
+    user_key = f"wa-{sender}"
+    word = text.split()[0].lower() if text.startswith("/") else logic.plain_command(text)
+    if word == "/nepal":
+        await nepal.start(cfg, db, user_key, now)
+        await send_whatsapp(cfg, http, sender, nepal.whatsapp_intro(cfg))
+        return _resp(200, "ok")
+    if msg.get("type") in ("image", "document"):
+        await send_whatsapp(cfg, http, sender, nepal.WA_NO_IMAGES)
+        return _resp(200, "ok")
+    if nepal.is_paid_reply(text) and await nepal.accepts_proof(db, user_key, now) and cfg.owner_chat_id:
+        name = (((value.get("contacts") or [{}])[0].get("profile") or {}).get("name", ""))
+        await send_telegram(cfg, http, cfg.owner_chat_id, nepal.owner_note(user_key, name, text))
+        await send_whatsapp(cfg, http, sender, nepal.WA_THANKS)
+        return _resp(200, "ok")
+    reply = await _answer(cfg, db, http, user_key, "whatsapp", text, now)
     await send_whatsapp(cfg, http, sender, reply)
     return _resp(200, "ok")
 
