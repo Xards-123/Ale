@@ -191,7 +191,7 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
         return TRAVEL_INTRO
     if cmd == "/status":
         if await store.has_access(db, user, now):
-            return (f"✅ Your AI Saathi access is active until {_date(user['paid_until'])}. "
+            return (f"✅ Your AI Saathi membership is active until {_date(user['paid_until'])}. "
                     f"/ तपाईंको सदस्यता {_date(user['paid_until'])} सम्म सक्रिय छ।")
         return f"You are on the free plan. / तपाईं निःशुल्क योजनामा हुनुहुन्छ।\n{plan_lines(cfg, user_key)}"
     if cmd == "/myid":
