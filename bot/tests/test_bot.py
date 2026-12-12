@@ -507,3 +507,17 @@ def test_setup_sets_command_menus(cfg, db, http):
     assert len(menus) == 2
     assert any(m["command"] == "story" for m in menus[0][3]["commands"])
     assert any(m["command"] == "subscribe" for m in menus[1][3]["commands"])
+
+
+def test_kids_story_sends_writing_note_then_english_then_nepali(cfg, db, http):
+    kid(cfg, db, http, 86, "/start", 300)
+    kid(cfg, db, http, 86, "Maya", 301)
+    eng = "🌙 Maya and the Moon\nMaya smiled.\n💡 Moral: be kind"
+    nep = "🌙 माया र जुन\nमाया मुस्कुराई। उनी धेरै खुसी भइन् र सुतिन्।\n💡 शिक्षा: दयालु बन"
+    http.claude_reply = [f"{eng}\n===\n{nep}", nep]
+    before = len(http.sent("kidstoken"))
+    _, out = kid(cfg, db, http, 86, "/story", 302)
+    new = out[before:]
+    assert "Writing Maya's story" in new[0]
+    assert new[1].startswith("🌙 Maya and the Moon")
+    assert "शिक्षा" in new[2]

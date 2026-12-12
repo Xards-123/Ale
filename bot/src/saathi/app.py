@@ -337,8 +337,11 @@ async def kids_webhook(cfg, db, http, headers, body, now):
         replies = ["Please type a message for now. Voice is coming soon! 🎤 / अहिलेलाई लेखेर पठाउनुहोस्।"]
     else:
         try:
+            async def send_now(text):
+                await send_telegram(cfg, http, chat_id, text, token=cfg.kids_telegram_token)
+
             replies = await kids.handle_kids(cfg, db, http, user_key, msg["text"], now, has_access,
-                                             lambda: logic.plan_lines(cfg, user_key))
+                                             lambda: logic.plan_lines(cfg, user_key), send_now=send_now)
         except Exception as e:
             await alert_owner(cfg, http, f"Saathi Kids error: {str(e)[:200]}")
             replies = ["Oops! Saathi is having a little rest. Please try again in a few minutes. 🌙\n"

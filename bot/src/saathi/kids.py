@@ -198,7 +198,7 @@ def _kids_plain(text: str) -> str:
     return plain_command(text, _KIDS_LOOKUP)
 
 
-async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_access, plan_lines) -> list:
+async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_access, plan_lines, send_now=None) -> list:
     """Returns a list of messages to send. `has_access(now) -> bool` and `plan_lines() -> str` come from the main bot."""
     await ensure_tables(db)
     text = (text or "").strip()
@@ -259,10 +259,16 @@ async def handle_kids(cfg, db, http, user_key: str, text: str, now: int, has_acc
     try:
         if cmd == "/story":
             prompt = STORY_INSTRUCTIONS.format(name=name, topic=arg[:200] or "(none)")
+            if send_now:
+                await send_now(f"✨ Writing {name}'s story… it takes about a minute. 🌙\n"
+                               f"✨ {name} को कथा लेख्दैछु… करिब एक मिनेट लाग्छ।")
             story = await ask_claude(http, cfg.claude_key, cfg.claude_model, [], prompt,
                                      max_tokens=STORY_MAX_TOKENS, system=KIDS_SYSTEM_PROMPT)
             parts = split_story(story)
             if len(parts) == 2:
+                if send_now:  # English first, so the family can start reading while Nepali is checked
+                    await send_now(parts[0])
+                    return [await proofread_nepali(http, cfg, parts[0], parts[1])]
                 parts[1] = await proofread_nepali(http, cfg, parts[0], parts[1])
             return parts
         reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, [],
