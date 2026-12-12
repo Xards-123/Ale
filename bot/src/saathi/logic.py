@@ -192,7 +192,7 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     if cmd == "/status":
         if await store.has_access(db, user, now):
             return (f"✅ Your AI Saathi access is active until {_date(user['paid_until'])}. "
-                    "/ तपाईंको पहुँच सक्रिय छ।")
+                    f"/ तपाईंको सदस्यता {_date(user['paid_until'])} सम्म सक्रिय छ।")
         return f"You are on the free plan. / तपाईं निःशुल्क योजनामा हुनुहुन्छ।\n{plan_lines(cfg, user_key)}"
     if cmd == "/myid":
         return f"Your chat ID: {user_key[3:] if user_key.startswith('tg-') else user_key}"
@@ -251,7 +251,7 @@ def activation_message(cfg) -> str:
 
 def past_due_message(cfg) -> str:
     return ("⚠️ Your last payment didn't go through. Please update your card with /manage to keep access.\n"
-            "⚠️ पछिल्लो भुक्तानी भएन। पहुँच कायम राख्न /manage मा कार्ड अपडेट गर्नुहोस्।")
+            "⚠️ पछिल्लो भुक्तानी भएन। सदस्यता जारी राख्न /manage मा कार्ड अपडेट गर्नुहोस्।")
 
 
 def pass_message(cfg, paid_until: int) -> str:
