@@ -5,7 +5,7 @@ Keep these in step with what the code really does. Plain English plus a Nepali s
 
 UPDATED = "10 December 2026"
 OWNER = "Birbahadur Ale"
-CONTACT = "alebsaa74@outlook.com"
+CONTACT = "hello@feedcraft.uk"
 
 _STYLE = """
 <style>
