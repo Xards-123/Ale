@@ -41,7 +41,7 @@ def test_full_nepal_flow(cfg, db, http):
     send(cfg, db, http, 55, 3, photo="RECEIPT", caption="paid monthly")
     assert photos_to(http, 999)[-1] == "RECEIPT"
     note = texts_to(http, 999)[-1]
-    assert "/approve 55 monthly" in note and "Ram" in note
+    assert "/approve_55_monthly" in note and "Ram" in note
     assert "received your screenshot" in texts_to(http, 55)[-1]
     # owner approves -> customer unlocked for 30 days and welcomed
     send(cfg, db, http, 999, 4, text="/approve 55 monthly")
@@ -138,7 +138,7 @@ def test_whatsapp_nepal_flow(cfg, db, http):
     wa(cfg, db, http, "m2", "PAID 9XK2 monthly")
     note = texts_to(http, 999)[-1]
     assert "WhatsApp" in note and "Sita" in note and "PAID 9XK2" in note
-    assert "/approve wa-9779800000001 monthly" in note
+    assert "/approve_wa9779800000001_monthly" in note
     assert "received your payment details" in wa_texts(http)[-1]
     send(cfg, db, http, 999, 50, text="/approve wa-9779800000001 monthly")
     assert "Welcome to AI Saathi Premium" in wa_texts(http)[-1]
@@ -161,3 +161,13 @@ def test_owner_setqr_without_slash_and_text_only_hint(cfg, db, http):
     assert "PHOTO" in texts_to(http, 999)[-1]
     send(cfg, db, http, 999, 2, photo="QR2", caption="setqr")
     assert "QR saved" in texts_to(http, 999)[-1]
+
+
+
+def test_tap_commands(cfg, db, http):
+    send(cfg, db, http, 999, 1, text="/approve_55_yearly")
+    assert "Approved tg-55: yearly" in texts_to(http, 999)[-1]
+    send(cfg, db, http, 999, 2, text="/approve_wa9779800000001_monthly")
+    assert "Approved wa-9779800000001: monthly" in texts_to(http, 999)[-1]
+    send(cfg, db, http, 999, 3, text="/reject_55")
+    assert "Rejected tg-55" in texts_to(http, 999)[-1]

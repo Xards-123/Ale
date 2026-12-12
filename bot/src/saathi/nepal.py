@@ -85,12 +85,21 @@ NO_PHOTOS = ("I can only read text messages for now. Please type your question. 
 
 
 def owner_note(user_key: str, name: str, detail: str = "") -> str:
-    chat = user_key[3:] if user_key.startswith("tg-") else user_key
+    chat = user_key[3:] if user_key.startswith("tg-") else user_key.replace("-", "")
     where = "WhatsApp" if user_key.startswith("wa-") else "Telegram"
     extra = f"\nThey wrote: {detail[:300]}" if detail else ""
     return (f"🇳🇵 Nepal payment proof ({where}) from {name or 'a customer'} ({user_key}).{extra}\n"
-            "Check your bank app first, then send one of these:\n"
-            f"/approve {chat} monthly\n/approve {chat} yearly\n/reject {chat}")
+            "Check your bank app first, then TAP one of these:\n"
+            f"/approve_{chat}_monthly\n/approve_{chat}_yearly\n/reject_{chat}")
+
+
+def split_tap_command(word: str) -> tuple:
+    """'/approve_123_monthly' -> ('/approve', ['123', 'monthly']); 'wa977...' -> 'wa-977...'."""
+    head, _, rest = word.partition("_")
+    args = [a for a in rest.split("_") if a]
+    if args and args[0].startswith("wa") and args[0][2:].isdigit():
+        args[0] = "wa-" + args[0][2:]
+    return head, args
 
 
 async def approve(db, user_key: str, plan: str, now: int) -> int:

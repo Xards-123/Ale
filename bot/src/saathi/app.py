@@ -279,8 +279,12 @@ async def telegram_webhook(cfg, db, http, headers, body, now):
         await nepal.set_setting(db, "nepal_qr", photos[-1]["file_id"])
         await send_telegram(cfg, http, chat_id, "✅ Nepal payment QR saved. Customers see it when they send /nepal.")
         return _resp(200, "ok")
-    if is_owner and word in ("/approve", "/reject"):
-        reply, target, note = await nepal.owner_command(db, word, text.split()[1:], now)
+    if is_owner and (word in ("/approve", "/reject") or word.startswith(("/approve_", "/reject_"))):
+        if "_" in word:
+            word, args = nepal.split_tap_command(word)
+        else:
+            args = text.split()[1:]
+        reply, target, note = await nepal.owner_command(db, word, args, now)
         if target and note:
             await send_to_user_key(cfg, http, target, note)
         await send_telegram(cfg, http, chat_id, reply)
