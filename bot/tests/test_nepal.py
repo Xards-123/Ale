@@ -106,3 +106,9 @@ def test_manage_for_nepal_member(cfg, db, http):
     send(cfg, db, http, 999, 1, text="/approve 55 monthly")
     send(cfg, db, http, 55, 2, text="/manage")
     assert "does not renew" in texts_to(http, 55)[-1]
+
+
+def test_system_prompt_has_neutrality_rule():
+    from saathi.llm import SYSTEM_PROMPT
+    assert "I do not give political opinions" in SYSTEM_PROMPT
+    assert "Never repeat or confirm rumours" in SYSTEM_PROMPT
