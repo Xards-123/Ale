@@ -7,12 +7,42 @@ ACCESS_STATUSES = ("active", "past_due")
 HISTORY_TURNS = 6          # last 6 messages kept as context
 HISTORY_TTL = 24 * 3600    # practice memory is forgotten after a day
 
+# Plan -> days of access it buys. paid_until (unix seconds) is the plan's expiry date.
+PLAN_DAYS = {"weekly": 7, "monthly": 30, "yearly": 365, "travel": 30,
+             "nepal_monthly": 30, "nepal_yearly": 365}
+# Stripe Payment Link amounts (pence, GBP) -> plan, for the first checkout of each plan.
+AMOUNT_PLANS = {200: "weekly", 699: "monthly", 6900: "yearly", 999: "travel"}
+# Stripe recurring interval -> plan, for renewals.
+INTERVAL_PLANS = {"week": "weekly", "month": "monthly", "year": "yearly"}
+
+_plan_column_ready = False
+
 
 def email_key(email: str) -> str:
     return "em-" + hashlib.sha256(email.strip().lower().encode()).hexdigest()[:24]
 
 
+async def ensure_plan_column(db):
+    """Adds users.plan to an existing D1 database once per Worker instance (new databases get it from schema.sql)."""
+    global _plan_column_ready
+    if _plan_column_ready:
+        return
+    try:
+        await db.run("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT ''")
+    except Exception:
+        pass  # column already exists
+    _plan_column_ready = True
+
+
+def tier_of(user: dict, paid: bool) -> str:
+    """'free', 'travel' or 'premium'. An expired plan (paid=False) is always 'free'."""
+    if not paid:
+        return "free"
+    return "travel" if (user.get("plan") or "") == "travel" else "premium"
+
+
 async def get_or_create_user(db, user_key: str, channel: str, trial: int, email: str = "") -> dict:
+    await ensure_plan_column(db)
     await db.run(
         "INSERT OR IGNORE INTO users (user_key, channel, email, trial_left) VALUES (?, ?, ?, ?)",
         user_key, channel, email.lower(), trial)
@@ -48,15 +78,21 @@ async def apply_member_change(db, change: dict, now: int) -> dict:
         if not key:
             return {"user_key": "", "notify": ""}
         channel = {"tg": "telegram", "wa": "whatsapp", "em": "email"}.get(key[:2], "unknown")
+        await ensure_plan_column(db)
         await db.run("INSERT OR IGNORE INTO users (user_key, channel) VALUES (?, ?)", key, channel)
+        plan = change.get("plan", "subscription")
         await db.run(
-            "UPDATE users SET status='active', email=CASE WHEN ?='' THEN email ELSE ? END, "
+            "UPDATE users SET "
+            # A travel pass bought during a live subscription keeps the bigger subscription plan.
+            "plan=CASE WHEN ?='travel' AND status IN ('active','past_due') AND paid_until > ? "
+            "AND plan NOT IN ('', 'travel') THEN plan ELSE ? END, "
+            "status='active', email=CASE WHEN ?='' THEN email ELSE ? END, "
             "stripe_customer=CASE WHEN ?='' THEN stripe_customer ELSE ? END, "
             "stripe_subscription=CASE WHEN ?='' THEN stripe_subscription ELSE ? END, "
             "paid_until=MAX(paid_until, ?), updated_at=? WHERE user_key=?",
+            plan, now, plan,
             change["email"], change["email"], change["customer"], change["customer"],
             change["subscription"], change["subscription"], change["paid_until"], now, key)
-        plan = change.get("plan", "subscription")
         return {"user_key": key, "notify": "activated_pass" if plan == "travel" else "activated",
                 "paid_until": change["paid_until"]}
     customer = change.get("customer") or ""
@@ -64,8 +100,11 @@ async def apply_member_change(db, change: dict, now: int) -> dict:
         return {"user_key": "", "notify": ""}
     row = await db.first("SELECT user_key FROM users WHERE stripe_customer = ?", customer)
     if kind == "renew":
-        await db.run("UPDATE users SET status='active', paid_until=MAX(paid_until, ?), updated_at=? "
-                     "WHERE stripe_customer=?", change["paid_until"], now, customer)
+        await ensure_plan_column(db)
+        await db.run("UPDATE users SET status='active', paid_until=MAX(paid_until, ?), "
+                     "plan=CASE WHEN ?='' THEN plan ELSE ? END, updated_at=? "
+                     "WHERE stripe_customer=?", change["paid_until"], change.get("plan", ""),
+                     change.get("plan", ""), now, customer)
         return {"user_key": row["user_key"] if row else "", "notify": ""}
     if kind == "past_due":
         await db.run("UPDATE users SET status='past_due', updated_at=? WHERE stripe_customer=?", now, customer)

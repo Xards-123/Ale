@@ -45,20 +45,26 @@ def test_stripe_bad_signature_rejected(cfg, db, http):
     assert run(db.first("SELECT COUNT(*) AS n FROM users"))["n"] == 0
 
 
-# ---------- free user: trial then paywall ----------
-def test_free_trial_then_paywall(cfg, db, http):
+# ---------- free user: daily free messages, then the limit ----------
+FREE_LIMIT = "You have reached your free daily limit. Upgrade to Premium to continue. Type /subscribe to see plans."
+
+
+def test_free_daily_limit_then_resets_next_day(cfg, db, http):
     _, reply = tg(cfg, db, http, 42, "/start", 1)
-    assert "client_reference_id=tg-42" in reply and "2 free messages" in reply
+    assert "client_reference_id=tg-42" in reply and "2 free messages every day" in reply
 
     _, reply = tg(cfg, db, http, 42, "Hello, correct my English", 2)
-    assert reply.startswith("Hello from Claude") and "1 free message left" in reply
+    assert reply.startswith("Hello from Claude") and "1 free message left today" in reply
     _, reply = tg(cfg, db, http, 42, "Another one", 3)
-    assert "0 free messages left" in reply and "client_reference_id=tg-42" in reply
+    assert "0 free messages left today" in reply and "/subscribe" in reply
     claude_calls = len(http.sent("anthropic.com"))
 
     _, reply = tg(cfg, db, http, 42, "And another", 4)
-    assert "free messages are used up" in reply
-    assert len(http.sent("anthropic.com")) == claude_calls  # paywall costs no Claude call
+    assert reply.startswith(FREE_LIMIT)
+    assert len(http.sent("anthropic.com")) == claude_calls  # the limit is checked before Claude is called
+
+    _, reply = tg(cfg, db, http, 42, "New day", 5, now=NOW + 86400)
+    assert reply.startswith("Hello from Claude") and "1 free message left today" in reply
 
 
 # ---------- payment unlocks chat ----------
@@ -105,9 +111,8 @@ def test_renewal_then_cancel_locks_chat(cfg, db, http):
     stripe_call(cfg, db, http, {"id": "evt_3", "type": "customer.subscription.deleted",
                                 "data": {"object": {"customer": "cus_1"}}})
     assert "membership has ended" in http.sent("api.telegram.org")[-1][3]["text"]
-    run(db.run("UPDATE users SET trial_left=0 WHERE user_key='tg-5'"))
     _, reply = tg(cfg, db, http, 5, "still there?", 30, now=NOW + 60)
-    assert "free messages are used up" in reply
+    assert "free message left today" in reply  # back on the free tier
 
 
 def test_payment_failure_keeps_access_until_period_end(cfg, db, http):
@@ -119,7 +124,7 @@ def test_payment_failure_keeps_access_until_period_end(cfg, db, http):
     _, reply = tg(cfg, db, http, 8, "how are you", 40, now=NOW + 3600)
     assert reply == "Hello from Claude"
     _, reply = tg(cfg, db, http, 8, "how are you", 41, now=NOW + 9 * 86400)
-    assert "free messages are used up" in reply
+    assert "free message left today" in reply  # expired: free tier
 
 
 # ---------- commands and safety ----------
@@ -224,7 +229,7 @@ def test_one_off_payment_gives_30_day_travel_pass(cfg, db, http):
     _, reply = tg(cfg, db, http, 61, "Which trek for a beginner?", 101, now=NOW + 29 * 86400)
     assert reply == "Hello from Claude"
     _, reply = tg(cfg, db, http, 61, "still there?", 102, now=NOW + 31 * 86400)
-    assert "free messages are used up" in reply
+    assert "free message left today" in reply  # pass expired: free tier
 
 
 def test_unpaid_one_off_session_ignored(cfg, db, http):

@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   status              TEXT NOT NULL DEFAULT 'free',  -- free | active | past_due | cancelled
   trial_left          INTEGER NOT NULL DEFAULT 0,
   paid_until          INTEGER NOT NULL DEFAULT 0,    -- unix seconds; access ends after this
+  plan                TEXT NOT NULL DEFAULT '',      -- weekly | monthly | yearly | travel | nepal_monthly | nepal_yearly ('' = none)
   stripe_customer     TEXT NOT NULL DEFAULT '',
   stripe_subscription TEXT NOT NULL DEFAULT '',
   created_at          INTEGER NOT NULL DEFAULT (unixepoch()),

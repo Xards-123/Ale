@@ -12,6 +12,8 @@ Bank details are never in the code. Plans do not renew automatically; the custom
 """
 import time
 
+from . import store
+
 MONTH_DAYS = 30
 YEAR_DAYS = 365
 PROOF_WINDOW = 7 * 24 * 3600
@@ -106,12 +108,13 @@ async def approve(db, user_key: str, plan: str, now: int) -> int:
     """Adds 30 or 365 days. Returns the new paid_until."""
     days = PLANS[plan]
     channel = "whatsapp" if user_key.startswith("wa-") else "telegram"
+    await store.ensure_plan_column(db)
     await db.run("INSERT OR IGNORE INTO users (user_key, channel) VALUES (?, ?)", user_key, channel)
     row = await db.first("SELECT paid_until FROM users WHERE user_key = ?", user_key)
     start_at = max(now, (row or {}).get("paid_until", 0) or 0)
     until = start_at + days * 24 * 3600
-    await db.run("UPDATE users SET status='active', paid_until=?, updated_at=? WHERE user_key=?",
-                 until, now, user_key)
+    await db.run("UPDATE users SET status='active', plan=?, paid_until=?, updated_at=? WHERE user_key=?",
+                 f"nepal_{plan}", until, now, user_key)
     await set_setting(db, f"nepal_req:{user_key}", "")
     return until
 

@@ -3,6 +3,8 @@ import hashlib
 import hmac
 import time
 
+from .store import AMOUNT_PLANS, INTERVAL_PLANS, PLAN_DAYS
+
 
 def verify_signature(raw_body: str, header: str, secret: str, tolerance: int = 300, now: float = None) -> bool:
     """Header looks like 't=1700000000,v1=<hex>,v1=<hex>'. Signed payload is f'{t}.{raw_body}'."""
@@ -47,18 +49,25 @@ def member_change(event: dict, now: int, pass_days: int = 30):
             }
         if obj.get("mode") != "subscription":
             return None
+        plan = AMOUNT_PLANS.get(obj.get("amount_total"), "subscription")
+        days = PLAN_DAYS.get(plan, 7)
         return {
-            "kind": "activate", "plan": "subscription",
+            "kind": "activate", "plan": plan,
             "ref": obj.get("client_reference_id") or "",
             "email": (details.get("email") or "").lower(),
             "customer": obj.get("customer") or "",
             "subscription": obj.get("subscription") or "",
-            "paid_until": now + 8 * 86400,  # one week + 1 day grace until invoice.paid sets the real date
+            # Plan length + 1 day grace; invoice.paid then sets Stripe's exact period end.
+            "paid_until": now + (days + 1) * 86400,
         }
     if kind == "invoice.paid":
         lines = ((obj.get("lines") or {}).get("data")) or [{}]
-        period_end = ((lines[0] or {}).get("period") or {}).get("end") or (now + 7 * 86400)
-        return {"kind": "renew", "customer": obj.get("customer") or "", "paid_until": int(period_end) + 86400}
+        line = lines[0] or {}
+        period_end = (line.get("period") or {}).get("end") or (now + 7 * 86400)
+        recurring = (line.get("price") or {}).get("recurring") or line.get("plan") or {}
+        plan = INTERVAL_PLANS.get(recurring.get("interval") or "", "")
+        return {"kind": "renew", "customer": obj.get("customer") or "", "plan": plan,
+                "paid_until": int(period_end) + 86400}
     if kind == "invoice.payment_failed":
         return {"kind": "past_due", "customer": obj.get("customer") or ""}
     if kind == "customer.subscription.deleted":

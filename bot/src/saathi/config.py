@@ -32,8 +32,10 @@ class Config:
     travel_text: str
     travel_pass_days: int
     portal_return_url: str
-    free_trial_messages: int   # messages a free user may send before the paywall (0 = none)
-    daily_limit: int           # fair-use cap for paying users
+    free_trial_messages: int   # legacy one-off trial counter (kept for old rows; daily limits below now gate chat)
+    free_daily_limit: int      # Claude messages per day: free users
+    premium_daily_limit: int   # Claude messages per day: Weekly/Monthly/Yearly and Nepal plans
+    travel_daily_limit: int    # Claude messages per day: Travel Saathi pass
     telegram_token: str
     telegram_secret: str
     owner_chat_id: str
@@ -73,7 +75,9 @@ class Config:
             travel_pass_days=int(_get(env, "TRAVEL_PASS_DAYS", "30")),
             portal_return_url=_get(env, "PORTAL_RETURN_URL", "https://www.instagram.com/feedcraft.uk/"),
             free_trial_messages=int(_get(env, "FREE_TRIAL_MESSAGES", "3")),
-            daily_limit=int(_get(env, "DAILY_LIMIT", "30")),
+            free_daily_limit=int(_get(env, "FREE_DAILY_LIMIT", "5")),
+            premium_daily_limit=int(_get(env, "PREMIUM_DAILY_LIMIT", "100")),
+            travel_daily_limit=int(_get(env, "TRAVEL_DAILY_LIMIT", "50")),
             telegram_token=_clean_tg_token(_get(env, "TELEGRAM_BOT_TOKEN")),
             telegram_secret=_get(env, "TELEGRAM_SECRET").strip(),
             owner_chat_id=_get(env, "OWNER_CHAT_ID").strip(),

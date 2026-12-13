@@ -75,6 +75,28 @@ def plan_lines(cfg, user_key: str) -> str:
             "@Nepali_Saathi_bot / नेपालमा हुनुहुन्छ? रुपैयाँमा तिर्न /nepal पठाउनुहोस्।")
 
 
+def subscribe_menu(cfg, user_key: str) -> str:
+    """/subscribe: card plans for the UK and everywhere else, then the Nepal rupee plans."""
+    uk = [("Weekly", cfg.price_text, cfg.payment_link), ("Monthly", cfg.monthly_text, cfg.monthly_link),
+          ("Yearly", cfg.yearly_text, cfg.yearly_link),
+          ("Travel Saathi Pass (one-off, 30 days)", cfg.travel_text, cfg.travel_link)]
+    uk_lines = "\n".join(f"• {name}: {price}\n  👉 {pay_link(url, user_key)}" for name, price, url in uk if url)
+    return (
+        "💳 AI Saathi plans / योजनाहरू\n\n"
+        "🇬🇧 UK & International (card) / बेलायत र अन्य देश (कार्ड):\n"
+        f"{uk_lines or 'Card plans are coming soon. / कार्ड योजना छिट्टै आउँदैछ।'}\n\n"
+        "🇳🇵 Nepal (bank QR) / नेपाल (बैंक QR):\n"
+        f"• Monthly / मासिक: {cfg.nepal_monthly_text}\n"
+        f"• Yearly / वार्षिक: {cfg.nepal_yearly_text}\n"
+        "  👉 Send /nepal for the QR code / QR का लागि /nepal पठाउनुहोस्\n\n"
+        f"Free: {cfg.free_daily_limit} messages a day · Premium: {cfg.premium_daily_limit} a day · "
+        f"Travel Pass: {cfg.travel_daily_limit} a day\n"
+        f"निःशुल्क: दिनको {cfg.free_daily_limit} सन्देश · प्रिमियम: दिनको {cfg.premium_daily_limit} · "
+        f"ट्राभल पास: दिनको {cfg.travel_daily_limit}\n"
+        "Cancel any time with /manage. / जुनसुकै बेला /manage बाट रद्द गर्नुहोस्।"
+    )
+
+
 def links_menu(cfg) -> str:
     items = [("▶️ YouTube (free weekly videos / साप्ताहिक भिडियो)", cfg.youtube_url),
              ("📸 Instagram", cfg.instagram_url),
@@ -93,9 +115,9 @@ def support_message(cfg) -> str:
 
 
 def welcome(cfg, user, user_key):
-    trial = user["trial_left"]
-    trial_line = (f"You can try {trial} free messages now. / अहिले {trial} वटा सन्देश निःशुल्क प्रयोग गर्न सक्नुहुन्छ।\n\n"
-                  if trial > 0 else "")
+    n = cfg.free_daily_limit
+    trial_line = (f"You get {n} free messages every day. / तपाईंले दिनहुँ {n} वटा सन्देश निःशुल्क पाउनुहुन्छ।\n\n"
+                  if n > 0 else "")
     return (
         "Namaste! I'm AI Saathi 🙏 / नमस्ते! म AI साथी हुँ।\n\n"
         "I help you practise English, write CVs and emails, understand letters, and plan a trip to Nepal, "
@@ -124,6 +146,34 @@ def paywall(cfg, user_key):
         f"{plan_lines(cfg, user_key)}\n\n"
         "Free weekly videos stay free on Instagram @feedcraft.uk. / साप्ताहिक भिडियो निःशुल्क नै रहन्छन्।"
     )
+
+
+FREE_LIMIT_MESSAGE = ("You have reached your free daily limit. Upgrade to Premium to continue. "
+                      "Type /subscribe to see plans.\n"
+                      "आजको निःशुल्क सीमा पुग्यो। जारी राख्न प्रिमियम लिनुहोस्। योजना हेर्न /subscribe लेख्नुहोस्।")
+
+PLAN_NAMES = {"weekly": "Weekly", "monthly": "Monthly", "yearly": "Yearly", "travel": "Travel Saathi Pass",
+              "nepal_monthly": "Nepal Monthly", "nepal_yearly": "Nepal Yearly"}
+
+
+def daily_limit_for(cfg, tier: str) -> int:
+    return {"free": cfg.free_daily_limit, "travel": cfg.travel_daily_limit}.get(tier, cfg.premium_daily_limit)
+
+
+async def check_rate_limit(cfg, db, user: dict, user_key: str, now: int):
+    """Run BEFORE calling Claude. Counts this message and returns (allowed, tier, left_today, refusal_text).
+    The plan is read from the database: an expired plan (paid_until in the past) counts as Free."""
+    paid = await store.has_access(db, user, now)
+    tier = store.tier_of(user, paid)
+    limit = daily_limit_for(cfg, tier)
+    used = await store.count_today(db, user_key, now)
+    if used > limit:
+        if tier == "free":
+            return False, tier, 0, FREE_LIMIT_MESSAGE
+        return False, tier, 0, (
+            f"You've reached today's limit of {limit} messages on your plan. It resets at midnight (UTC).\n"
+            f"आजको {limit} सन्देशको सीमा पुग्यो। मध्यरातमा फेरि सुरु हुन्छ।")
+    return True, tier, limit - used, ""
 
 
 def _date(ts: int) -> str:
@@ -169,14 +219,15 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     """Returns the reply to send. `portal` is an async fn(customer_id) -> url, for /manage."""
     text = (text or "").strip()
     user = await store.get_or_create_user(db, user_key, channel, cfg.free_trial_messages, email)
-    link = pay_link(cfg.payment_link, user_key)
     parts = text.split()
     # "/quote@AISaathiBot" (Telegram groups) -> "/quote"
     cmd = parts[0].split("@")[0].lower() if text.startswith("/") else plain_command(text)
     args = parts[1:] if text.startswith("/") else []
 
-    if cmd in ("/start", "/help", "/subscribe"):
+    if cmd in ("/start", "/help"):
         return welcome(cfg, user, user_key)
+    if cmd == "/subscribe":
+        return subscribe_menu(cfg, user_key)
     if cmd == "/phrases":
         return PHRASES
     if cmd in ("/quote", "/motivation"):
@@ -191,9 +242,12 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
         return TRAVEL_INTRO
     if cmd == "/status":
         if await store.has_access(db, user, now):
-            return (f"✅ Your AI Saathi membership is active until {_date(user['paid_until'])}. "
+            name = PLAN_NAMES.get(user.get("plan") or "", "")
+            return ((f"Plan: {name}\n" if name else "")
+                    + f"✅ Your AI Saathi membership is active until {_date(user['paid_until'])}. "
                     f"/ तपाईंको सदस्यता {_date(user['paid_until'])} सम्म सक्रिय छ।")
-        return f"You are on the free plan. / तपाईं निःशुल्क योजनामा हुनुहुन्छ।\n{plan_lines(cfg, user_key)}"
+        return (f"You are on the free plan ({cfg.free_daily_limit} messages a day). "
+                f"/ तपाईं निःशुल्क योजनामा हुनुहुन्छ।\n{plan_lines(cfg, user_key)}")
     if cmd == "/myid":
         return f"Your chat ID: {user_key[3:] if user_key.startswith('tg-') else user_key}"
     if cmd == "/nepal":  # Telegram handles /nepal itself (it sends the QR photo); other channels get text
@@ -217,19 +271,13 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     if not text:
         return "Please send a text message. / कृपया लेखेर पठाउनुहोस्।"
 
-    paid = await store.has_access(db, user, now)
+    allowed, tier, left, refusal = await check_rate_limit(cfg, db, user, user_key, now)
+    if not allowed:
+        return refusal  # no Claude call
     footer = ""
-    if not paid:
-        if user["trial_left"] <= 0:
-            return paywall(cfg, user_key)
-        left = await store.use_trial(db, user_key)
-        footer = (f"\n\n— {left} free message{'s' if left != 1 else ''} left. / {left} निःशुल्क सन्देश बाँकी।"
-                  + (f"\n👉 {link}" if left == 0 else ""))
-    else:
-        used = await store.count_today(db, user_key, now)
-        if used > cfg.daily_limit:
-            return (f"You've reached today's limit of {cfg.daily_limit} messages. It resets at midnight (UTC).\n"
-                    f"आजको {cfg.daily_limit} सन्देशको सीमा पुग्यो। मध्यरातमा फेरि सुरु हुन्छ।")
+    if tier == "free":
+        footer = (f"\n\n— {left} free message{'s' if left != 1 else ''} left today. / आज {left} निःशुल्क सन्देश बाँकी।"
+                  + ("\nUpgrade: /subscribe" if left == 0 else ""))
 
     history = await store.load_history(db, user_key, now)
     extra = f"{TRAVEL_RULES}\n\n{TRAVEL_KB}" if is_travel_question(text) else ""

@@ -146,7 +146,7 @@ supervising its use. We design the stories and answers to be gentle and child-sa
 <tr><td>Nepal Monthly (paid in Nepal)</td><td>NPR 399</td><td>30 days, paid by eSewa, Khalti or bank QR. Does not renew.</td></tr>
 <tr><td>Nepal Yearly (paid in Nepal)</td><td>NPR 4,000 (opening offer)</td><td>1 year, paid by eSewa, Khalti or bank QR. Does not renew.</td></tr>
 </table>
-<p>New users get a small number of free messages first. One paid plan unlocks both AI Saathi and Saathi Kids.
+<p>Free users get 5 AI messages a day. Paid plans include up to 100 messages a day (Travel Saathi pass: 50 a day), as a fair-use limit. One paid plan unlocks both AI Saathi and Saathi Kids.
 Prices are in British pounds (GBP). Payments are taken securely by Stripe.</p>
 <p><strong>Fair use:</strong> paid plans include up to 30 AI messages a day in AI Saathi and up to 10 stories or answers a day in
 Saathi Kids. Limits reset every day. This keeps the service affordable for everyone.</p>
