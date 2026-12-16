@@ -573,3 +573,12 @@ def test_follow_up_answer_keeps_cv_rules(cfg, db, http):
     tg(cfg, db, http, 92, "Please write my CV", 903)
     tg(cfg, db, http, 92, "Dubai, hotel waiter", 904)
     assert "CV AND STUDY APPLICATION RULES" in http.sent("anthropic.com")[-1][3]["system"]
+
+
+def test_cv_rules_end_lines_and_safe_duty_suggestions():
+    from saathi.apply_rules import APPLY_RULES
+    assert "Follow the job advert if it asks for something different." in APPLY_RULES
+    assert "Follow the university's instructions" in APPLY_RULES
+    assert "job advert or university" not in APPLY_RULES
+    assert "Choose only the ones you really did:" in APPLY_RULES
+    assert "never suggest achievements" in APPLY_RULES

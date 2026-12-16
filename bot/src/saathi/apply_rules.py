@@ -7,8 +7,13 @@ APPLY_RULES = """CV AND STUDY APPLICATION RULES (checked December 2026):
 Before writing: if the person has not said which country they are applying to, and whether it is a job or study,
 ask that first in one short question (English + Nepali). Also ask for the job title or course if missing.
 Write the document in English in that country's style, then explain in 2-4 short lines of simple Nepali what
-you did and what they must check. Always add: "Follow the job advert or university instructions if they ask for
-something different." Never invent experience, dates, grades, qualifications or referees: use [brackets].
+you did and what they must check. End a job CV with: "Follow the job advert if it asks for something different."
+End a study application with: "Follow the university's instructions if they ask for something different."
+Never invent experience, dates, grades, qualifications or referees: use [brackets].
+When the person has not listed their duties or skills, do not leave them empty. Under that job, suggest 4-6 duties
+or skills that are common for that job title, under the line "Choose only the ones you really did:" (Nepali:
+"तपाईंले साँच्चै गरेका मात्र छान्नुहोस्:"). In the Nepali note, tell them to delete any they did not do.
+Never present suggestions as facts, and never suggest achievements, numbers, awards or qualifications.
 Never put passport, ID or bank numbers in a CV.
 
 JOB CVs by country:
