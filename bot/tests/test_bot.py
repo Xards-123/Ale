@@ -526,3 +526,50 @@ def test_kids_story_sends_writing_note_then_english_then_nepali(cfg, db, http):
     assert "Writing Maya's story" in new[0]
     assert new[1].startswith("🌙 Maya and the Moon")
     assert "शिक्षा" in new[2]
+
+
+def test_cv_question_gets_country_rules_and_more_room(cfg, db, http):
+    tg(cfg, db, http, 90, "Make my CV for a Gulf job in Dubai", 900)
+    payload = http.sent("anthropic.com")[-1][3]
+    assert "CV AND STUDY APPLICATION RULES" in payload["system"]
+    assert "Gulf (UAE, Saudi Arabia" in payload["system"]
+    assert payload["max_tokens"] == 1600
+    tg(cfg, db, http, 90, "सीभी बनाइदिनुस्", 901)
+    assert "CV AND STUDY APPLICATION RULES" in http.sent("anthropic.com")[-1][3]["system"]
+
+
+def test_ordinary_chat_does_not_get_cv_rules(cfg, db, http):
+    tg(cfg, db, http, 91, "How do I say good morning in English?", 902)
+    payload = http.sent("anthropic.com")[-1][3]
+    assert "CV AND STUDY APPLICATION RULES" not in payload["system"]
+    assert payload["max_tokens"] == 700
+
+
+def test_study_and_contract_questions_get_rules(cfg, db, http):
+    from saathi.apply_rules import is_apply_question
+    for q in ["Help with my UCAS personal statement", "write my SOP for Canada",
+              "explain my job contract", "my resume for Sydney", "Japan rirekisho help"]:
+        assert is_apply_question(q), q
+    for q in ["philosophy class", "what is the weather", "soap opera"]:
+        assert not is_apply_question(q), q
+
+
+def test_long_reply_is_split_not_cut_off():
+    from saathi.app import split_long
+    text = "\n".join(f"Line {i}: " + "x" * 90 for i in range(100))  # ~10,000 chars
+    parts = split_long(text)
+    assert 2 <= len(parts) <= 4 and all(len(p) <= 4000 for p in parts)
+    assert parts[0].startswith("Line 0") and "Line 99" in parts[-1]
+    assert split_long("short") == ["short"]
+
+
+def test_system_prompt_covers_users_outside_uk():
+    from saathi.llm import SYSTEM_PROMPT
+    assert "the Gulf, Malaysia, Japan" in SYSTEM_PROMPT
+    assert "local emergency number" in SYSTEM_PROMPT and "116 123" in SYSTEM_PROMPT
+
+
+def test_follow_up_answer_keeps_cv_rules(cfg, db, http):
+    tg(cfg, db, http, 92, "Please write my CV", 903)
+    tg(cfg, db, http, 92, "Dubai, hotel waiter", 904)
+    assert "CV AND STUDY APPLICATION RULES" in http.sent("anthropic.com")[-1][3]["system"]
