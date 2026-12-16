@@ -25,9 +25,28 @@ async def send_telegram(cfg, http, chat_id, text, token=None):
     token = token or cfg.telegram_token
     if not token:
         return False
-    _, data = await http.post_json(f"https://api.telegram.org/bot{token}/sendMessage", {},
-                                   {"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": True})
-    return bool((data or {}).get("ok"))
+    ok = True
+    for part in split_long(text):
+        _, data = await http.post_json(f"https://api.telegram.org/bot{token}/sendMessage", {},
+                                       {"chat_id": chat_id, "text": part, "disable_web_page_preview": True})
+        ok = ok and bool((data or {}).get("ok"))
+    return ok
+
+
+def split_long(text, limit=4000, max_parts=4):
+    """Long replies (a full CV) go as several messages, cut at line breaks, instead of being cut off."""
+    text = text or ""
+    parts = []
+    while len(text) > limit and len(parts) < max_parts - 1:
+        cut = text.rfind("\n", 0, limit)
+        if cut < limit // 2:
+            cut = text.rfind(" ", 0, limit)
+        if cut <= 0:
+            cut = limit
+        parts.append(text[:cut].rstrip())
+        text = text[cut:].lstrip("\n")
+    parts.append(text[:limit])
+    return [p for p in parts if p.strip()] or [""]
 
 
 async def send_telegram_photo(cfg, http, chat_id, file_id, caption=""):
@@ -38,10 +57,11 @@ async def send_telegram_photo(cfg, http, chat_id, file_id, caption=""):
 
 async def send_whatsapp(cfg, http, to, text):
     if cfg.wa_token:
-        await http.post_json(
-            f"https://graph.facebook.com/{cfg.graph_version}/{cfg.wa_phone_number_id}/messages",
-            {"Authorization": f"Bearer {cfg.wa_token}"},
-            {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[:4000]}})
+        for part in split_long(text):
+            await http.post_json(
+                f"https://graph.facebook.com/{cfg.graph_version}/{cfg.wa_phone_number_id}/messages",
+                {"Authorization": f"Bearer {cfg.wa_token}"},
+                {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": part}})
 
 
 async def send_to_user_key(cfg, http, user_key, text):

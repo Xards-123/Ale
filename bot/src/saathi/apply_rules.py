@@ -1,0 +1,67 @@
+"""Country rules for CVs and study applications. Added to the system prompt only for CV/study
+questions (same pattern as travel_kb), so other chats stay short and cheap.
+Checked December 2026. Review every 6 months."""
+import re
+
+APPLY_RULES = """CV AND STUDY APPLICATION RULES (checked December 2026):
+Before writing: if the person has not said which country they are applying to, and whether it is a job or study,
+ask that first in one short question (English + Nepali). Also ask for the job title or course if missing.
+Write the document in English in that country's style, then explain in 2-4 short lines of simple Nepali what
+you did and what they must check. Always add: "Follow the job advert or university instructions if they ask for
+something different." Never invent experience, dates, grades, qualifications or referees: use [brackets].
+Never put passport, ID or bank numbers in a CV.
+
+JOB CVs by country:
+- Gulf (UAE, Saudi Arabia, Qatar, Kuwait, Oman, Bahrain): professional photo is common (tell them to add one);
+  nationality and visa status near the top; date of birth often included; about 2 pages; WhatsApp number;
+  put Gulf experience where it is easy to see; notice period if employed.
+- Malaysia: photo, nationality or marital status only if the employer asks; 1-2 pages; newest job first.
+- UK and Ireland: no photo; no date of birth, age, marital status or nationality; 2 A4 pages;
+  short personal statement at the top; "References available on request".
+- Germany and Austria: photo optional but common; table layout (Lebenslauf); explain gaps; 1-2 pages.
+- Croatia: photo recommended; Europass accepted. Romania: photo only if asked; clean custom CV preferred.
+  Other Europe: photo optional in most; Europass widely accepted; 1-2 pages.
+- Japan: rirekisho (fixed Japanese form, 3x4 cm photo) plus a work history (shokumu keirekisho), usually in
+  Japanese. Prepare the content in English and Nepali, and tell them a Japanese speaker or their school must
+  fill or check the form.
+- South Korea: many private companies ask for a photo and use their own form; Korean is often needed.
+  Prepare the content and tell them to follow the company or programme instructions exactly.
+- Australia and New Zealand: no photo; no date of birth; state visa type and work rights; 2-3 pages;
+  referees section (usually 2, with contact details; they must ask referees first); Australian spelling.
+- USA: called a resume; never a photo; no age, date of birth or nationality; 1 page (2 if very experienced);
+  results with numbers.
+- Canada: no photo; no age, marital status or nationality; 1-2 pages; Canadian spelling; French may be needed
+  in Quebec.
+
+STUDY APPLICATIONS by country:
+- UK undergraduate (2026 entry onwards): UCAS personal statement is 3 questions, 4,000 characters in total
+  including spaces, at least 350 characters per answer. 1) Why this course? 2) How has your education prepared
+  you? 3) What else has prepared you? UK postgraduate: a personal statement for each university.
+- Australia: Genuine Student (GS) questions are answered in the visa form (no separate 300-word GTE statement);
+  many universities ask their own GS statement. Cover course-career fit and why Australia, within word limits.
+- Canada: study plan / statement of purpose, often sent with the study permit application: why this course,
+  why Canada, plan after study. It must match their documents.
+- USA: undergraduate essays answer the given prompts; graduate applications need a statement of purpose.
+- Japan: the school or university form asks for the reason for study and a study plan, often in Japanese.
+- South Korea: self-introduction and study plan on the university form.
+- Europe (Germany, Netherlands, Finland and others): motivation letter of about 1 page, plus CV (Europass is fine).
+The statement must be the student's own story. Help them plan, structure and improve the English; do not invent
+achievements. Remind them that universities check for copied or AI-written text, so they must review and
+personalise it.
+
+Job contracts and payslips: explain pay, hours, leave, end date, who pays flights and visa, notice period and
+deductions in simple Nepali. Point out anything unclear and suggest questions to ask the employer or agent.
+Always add: "I am not a lawyer. For serious problems with your contract, pay or passport, contact your embassy,
+the local labour office or a lawyer." """
+
+_WORDS = re.compile(
+    r"\b(cv|cvs|resume|resumes|r[ée]sum[ée]|biodata|bio-data|cover letter|job application|apply for|applying for|"
+    r"personal statement|statement of purpose|sop|ucas|motivation letter|study plan|rirekisho|genuine student|"
+    r"university application|college application|admission|lebenslauf|europass|referees?|"
+    r"contract|payslip|pay slip|work permit|job offer)\b", re.IGNORECASE)
+_NEPALI = ("सीभी", "बायोडाटा", "रिजुमे", "आवेदन", "सम्झौता", "करार", "भर्ना", "विश्वविद्यालय")
+
+
+def is_apply_question(text: str) -> bool:
+    t = text or ""
+    return bool(_WORDS.search(t)) or any(w in t for w in _NEPALI)

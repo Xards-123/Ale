@@ -9,6 +9,7 @@ import time
 from . import store
 from .llm import ask_claude
 from .travel_kb import PHRASES, TRAVEL_KB, TRAVEL_RULES, is_travel_question
+from .apply_rules import APPLY_RULES, is_apply_question
 
 COMMANDS = ("/start", "/help", "/status", "/subscribe", "/manage", "/cancel", "/delete", "/phrases", "/travel",
             "/quote", "/motivation", "/learn", "/links", "/support", "/nepal", "/myid")
@@ -281,7 +282,14 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
 
     history = await store.load_history(db, user_key, now)
     extra = f"{TRAVEL_RULES}\n\n{TRAVEL_KB}" if is_travel_question(text) else ""
-    reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, history, text, extra_system=extra)
+    max_tokens = 700
+    recent = [h["content"] or "" for h in history[-4:] if h["role"] == "user"]
+    if is_apply_question(text) or any(is_apply_question(c) for c in recent):
+        # Country CV / study / contract rules; a full CV needs more room than a chat reply
+        extra = (extra + "\n\n" if extra else "") + APPLY_RULES
+        max_tokens = 1600
+    reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, history, text,
+                             max_tokens=max_tokens, extra_system=extra)
     if not reply:
         reply = "Sorry, I couldn't answer that. Please try again. / माफ गर्नुहोस्, फेरि प्रयास गर्नुहोस्।"
     await store.save_turn(db, user_key, text, reply, now)
