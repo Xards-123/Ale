@@ -11,7 +11,8 @@ HISTORY_TTL = 24 * 3600    # practice memory is forgotten after a day
 PLAN_DAYS = {"weekly": 7, "monthly": 30, "yearly": 365, "travel": 30,
              "nepal_monthly": 30, "nepal_yearly": 365}
 # Stripe Payment Link amounts (pence, GBP) -> plan, for the first checkout of each plan.
-AMOUNT_PLANS = {200: "weekly", 699: "monthly", 6900: "yearly", 999: "travel"}
+# 500/5000 = current Monthly/Yearly (Dec 2026). 200/699/6900 are the old prices, kept so older subscribers still map.
+AMOUNT_PLANS = {500: "monthly", 5000: "yearly", 200: "weekly", 699: "monthly", 6900: "yearly", 999: "travel"}
 # Stripe recurring interval -> plan, for renewals.
 INTERVAL_PLANS = {"week": "weekly", "month": "monthly", "year": "yearly"}
 

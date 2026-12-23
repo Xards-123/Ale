@@ -210,9 +210,10 @@ def test_email_reply_gated_by_payment_email(cfg, db, http):
 # ---------- plans, travel pass, travel knowledge ----------
 def test_welcome_lists_all_plans_with_personal_links(cfg, db, http):
     _, reply = tg(cfg, db, http, 60, "/start", 100)
-    for slug in ("test_abc", "test_month", "test_year", "test_travel"):
+    for slug in ("test_month", "test_year", "test_travel"):
         assert f"{slug}?client_reference_id=tg-60" in reply
-    assert "£6.99 a month" in reply and "£69 a year" in reply and "£9.99 for 30 days" in reply
+    assert "Weekly" not in reply
+    assert "£5 a month" in reply and "£50 a year" in reply and "£6.99 for 30 days" in reply
 
 
 def test_one_off_payment_gives_30_day_travel_pass(cfg, db, http):
@@ -374,7 +375,7 @@ def test_kids_free_turns_then_paywall_and_groups_ignored(cfg, db, http):
     for i in range(3):
         kid(cfg, db, http, 82, "Why is the sky blue?", 222 + i)
     _, out = kid(cfg, db, http, 82, "/story", 230)
-    assert "free stories are used up" in out[-1] and "test_abc" in out[-1]
+    assert "free stories are used up" in out[-1] and "test_month" in out[-1]
     assert len(http.sent("anthropic.com")) == 3
     before = len(http.sent("kidstoken"))
     kid(cfg, db, http, 83, "/start", 231, chat_type="group")
@@ -496,7 +497,7 @@ def test_kids_plain_words(cfg, db, http):
 
 def test_privacy_and_terms_pages(cfg, db, http):
     for path, words in (("/privacy", ["Privacy Policy", "24 hours", "ico.org.uk", "Anthropic", "Stripe"]),
-                        ("/terms", ["Terms of Service", "14 days", "£2.00", "£69.00", "30 days", "/manage"])):
+                        ("/terms", ["Terms of Service", "14 days", "£5.00", "£50.00", "£6.99", "20 AI messages", "30 days", "/manage"])):
         status, out, ctype = run(route(cfg, db, http, "GET", path, "", {}, "", NOW))
         assert status == 200 and ctype.startswith("text/html")
         for w in words:
