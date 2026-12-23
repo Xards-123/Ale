@@ -1,6 +1,6 @@
 # AI Saathi: zero-budget build
 
-AI Saathi is a freemium service. The weekly bilingual videos are free. The 24/7 AI chat (Telegram, WhatsApp, email) is for subscribers at £2 a week, after a 3-message free taster.
+AI Saathi is a freemium service. The weekly bilingual videos are free. The 24/7 AI chat (Telegram, WhatsApp, email) is for subscribers from £5 a month (monthly £5, yearly £50, Travel Pass £6.99), after a free daily allowance of 20 messages.
 
 ```mermaid
 flowchart LR

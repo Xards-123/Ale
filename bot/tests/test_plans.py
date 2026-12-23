@@ -22,9 +22,10 @@ def user(db, key):
 def test_subscribe_menu_shows_uk_and_nepal_plans(cfg, db, http):
     _, reply = tg(cfg, db, http, 70, "/subscribe", 1)
     assert "UK & International (card)" in reply and "Nepal (bank QR)" in reply
-    for slug in ("test_abc", "test_month", "test_year", "test_travel"):
+    for slug in ("test_month", "test_year", "test_travel"):
         assert f"{slug}?client_reference_id=tg-70" in reply
-    assert "£2 a week" in reply and "£6.99 a month" in reply and "£69 a year" in reply
+    assert "Weekly" not in reply
+    assert "£5 a month" in reply and "£50 a year" in reply and "£6.99 for 30 days" in reply
     assert "NPR 399 for 30 days" in reply and "NPR 4,000 for 1 year (opening offer)" in reply
     assert "/nepal" in reply
 
@@ -64,7 +65,7 @@ def test_travel_pass_has_its_own_daily_limit(cfg, db, http):
         "customer": None, "customer_details": {"email": "t@example.com"}}}}
     stripe_call(cfg, db, http, event)
     assert user(db, "tg-76")["plan"] == "travel"
-    for i in range(2):  # TRAVEL_DAILY_LIMIT=2 in tests (50 live)
+    for i in range(2):  # TRAVEL_DAILY_LIMIT=2 in tests (100 live)
         assert tg(cfg, db, http, 76, f"trek {i}", 30 + i)[1] == "Hello from Claude"
     assert "today's limit of 2" in tg(cfg, db, http, 76, "one more", 40)[1]
 
@@ -99,3 +100,10 @@ def test_plan_column_added_to_an_old_database(cfg, http):
         assert user(db, "tg-79")["plan"] == ""
     finally:
         store._plan_column_ready = False
+
+
+def test_new_prices_map_to_plans(cfg, db, http):
+    for ref, amount, plan, days, evt in (("tg-81", 500, "monthly", 30, "n1"), ("tg-82", 5000, "yearly", 365, "n2")):
+        stripe_call(cfg, db, http, sub_checkout(ref, amount, evt=evt, customer=f"cus_{ref}"))
+        u = user(db, ref)
+        assert u["plan"] == plan and u["paid_until"] == NOW + (days + 1) * DAY

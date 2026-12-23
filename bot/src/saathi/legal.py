@@ -139,14 +139,13 @@ supervising its use. We design the stories and answers to be gentle and child-sa
 <h2>4. Free trial and plans</h2>
 <table>
 <tr><th>Plan</th><th>Price</th><th>How it works</th></tr>
-<tr><td>Weekly</td><td>£2.00 per week</td><td>Renews every week until you cancel</td></tr>
-<tr><td>Monthly</td><td>£6.99 per month</td><td>Renews every month until you cancel</td></tr>
-<tr><td>Yearly</td><td>£69.00 per year</td><td>Renews every year until you cancel</td></tr>
-<tr><td>Travel Saathi pass</td><td>£9.99 one payment</td><td>30 days of access. Does not renew.</td></tr>
+<tr><td>Monthly</td><td>£5.00 per month</td><td>Renews every month until you cancel</td></tr>
+<tr><td>Yearly</td><td>£50.00 per year</td><td>Renews every year until you cancel</td></tr>
+<tr><td>Travel Saathi pass</td><td>£6.99 one payment</td><td>30 days of access. Does not renew.</td></tr>
 <tr><td>Nepal Monthly (paid in Nepal)</td><td>NPR 399</td><td>30 days, paid by eSewa, Khalti or bank QR. Does not renew.</td></tr>
 <tr><td>Nepal Yearly (paid in Nepal)</td><td>NPR 4,000 (opening offer)</td><td>1 year, paid by eSewa, Khalti or bank QR. Does not renew.</td></tr>
 </table>
-<p>Free users get 5 AI messages a day. Paid plans include up to 100 messages a day (Travel Saathi pass: 50 a day), as a fair-use limit. One paid plan unlocks both AI Saathi and Saathi Kids.
+<p>Free users get 20 AI messages a day. Paid plans include up to 100 messages a day (Travel Saathi pass: 100 a day), as a fair-use limit. One paid plan unlocks both AI Saathi and Saathi Kids.
 Prices are in British pounds (GBP). Payments are taken securely by Stripe.</p>
 <p><strong>Fair use:</strong> paid plans include up to 30 AI messages a day in AI Saathi and up to 10 stories or answers a day in
 Saathi Kids. Limits reset every day. This keeps the service affordable for everyone.</p>
