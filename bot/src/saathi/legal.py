@@ -3,7 +3,7 @@
 Keep these in step with what the code really does. Plain English plus a Nepali summary.
 """
 
-UPDATED = "10 December 2026"
+UPDATED = "23 December 2026"
 OWNER = "Birbahadur Ale"
 CONTACT = "hello@feedcraft.uk"
 
@@ -114,7 +114,7 @@ TERMS_HTML = _page("AI Saathi – Terms of Service", f"""
 <div class="np">
 <strong>नेपालीमा छोटकरीमा:</strong><br>
 AI साथी एउटा AI सहयोगी हो; यसले कहिलेकाहीँ गल्ती गर्न सक्छ। यो कानुनी, अध्यागमन (भिसा), स्वास्थ्य वा आर्थिक सल्लाह होइन।
-सदस्यता हरेक हप्ता, महिना वा वर्ष आफैं नवीकरण हुन्छ। /manage बाट जुनसुकै बेला रद्द गर्न सकिन्छ।
+सदस्यता हरेक महिना वा वर्ष आफैं नवीकरण हुन्छ। /manage बाट जुनसुकै बेला रद्द गर्न सकिन्छ।
 पहिलो भुक्तानीको १४ दिनभित्र सन्तुष्ट नभए पूरै पैसा फिर्ता माग्न सक्नुहुन्छ।
 प्रश्न भए इमेल गर्नुहोस्: <a href="mailto:{CONTACT}">{CONTACT}</a>
 </div>
@@ -147,8 +147,7 @@ supervising its use. We design the stories and answers to be gentle and child-sa
 </table>
 <p>Free users get 20 AI messages a day. Paid plans include up to 100 messages a day (Travel Saathi pass: 100 a day), as a fair-use limit. One paid plan unlocks both AI Saathi and Saathi Kids.
 Prices are in British pounds (GBP). Payments are taken securely by Stripe.</p>
-<p><strong>Fair use:</strong> paid plans include up to 30 AI messages a day in AI Saathi and up to 10 stories or answers a day in
-Saathi Kids. Limits reset every day. This keeps the service affordable for everyone.</p>
+<p><strong>Fair use:</strong> the daily message limits above are a fair-use limit. They reset every day. This keeps the service affordable for everyone.</p>
 
 <h2>5. Cancelling</h2>
 <p>You can cancel any time by sending <strong>/manage</strong> in AI Saathi, or by emailing us.
