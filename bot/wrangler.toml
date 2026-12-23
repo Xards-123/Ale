@@ -15,11 +15,11 @@ CLAUDE_MODEL = "claude-sonnet-5-5"
 PRICE_TEXT = ""                   # weekly plan removed Dec 2026
 PAYMENT_LINK = ""                 # weekly plan removed (Dec 2026): leave empty
 PRICE_TEXT_MONTHLY = "£5 a month"
-PAYMENT_LINK_MONTHLY = ""         # TODO: paste the NEW £5/month Stripe Payment Link (empty = plan hidden)
+PAYMENT_LINK_MONTHLY = "https://buy.stripe.com/4gM00i0QDfyR89O6Y76EU04"         # £5/month (created 23 Dec 2026); leave empty to hide this plan
 PRICE_TEXT_YEARLY = "£50 a year (2 months free)"
-PAYMENT_LINK_YEARLY = ""          # TODO: paste the NEW £50/year Stripe Payment Link
+PAYMENT_LINK_YEARLY = "https://buy.stripe.com/5kQcN4fLx4Udcq4cir6EU05"   # £50/year (created 23 Dec 2026)
 TRAVEL_PASS_TEXT = "£6.99 for 30 days"
-TRAVEL_PASS_LINK = ""              # TODO: NEW £6.99 ONE-OFF Payment Link (not a subscription) for the Travel Saathi pass
+TRAVEL_PASS_LINK = "https://buy.stripe.com/9B6dR87f13Q961G96f6EU06"   # £6.99 ONE-OFF Payment Link (not a subscription) for the Travel Saathi pass
 TRAVEL_PASS_DAYS = "30"
 PORTAL_RETURN_URL = "https://www.instagram.com/feedcraft.uk/"
 FREE_TRIAL_MESSAGES = "3"         # set "0" for no free taster
