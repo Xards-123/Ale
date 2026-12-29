@@ -171,3 +171,21 @@ def test_tap_commands(cfg, db, http):
     assert "Approved wa-9779800000001: monthly" in texts_to(http, 999)[-1]
     send(cfg, db, http, 999, 3, text="/reject_55")
     assert "Rejected tg-55" in texts_to(http, 999)[-1]
+
+
+def test_start_source_saved_once_and_owner_stats(cfg, db, http):
+    assert store.clean_source("Facebook") == "facebook"
+    assert store.clean_source("x'; drop table users") == "other"
+    assert store.clean_source("") == ""
+    send(cfg, db, http, 71, 10, text="/start facebook")
+    send(cfg, db, http, 71, 11, text="/start youtube")      # later link must not overwrite
+    send(cfg, db, http, 72, 12, text="/start")               # no source
+    row = run(db.first("SELECT source FROM users WHERE user_key = ?", "tg-71"))
+    assert row["source"] == "facebook"
+    row = run(db.first("SELECT source FROM users WHERE user_key = ?", "tg-72"))
+    assert row["source"] == ""
+    send(cfg, db, http, 71, 13, text="/stats")               # a normal user gets no stats
+    assert not any("totals" in t for t in texts_to(http, 71))
+    send(cfg, db, http, 999, 14, text="/stats")              # owner does
+    out = texts_to(http, 999)[-1]
+    assert "Users: 2" in out and "facebook: 1" in out and "unknown: 1" in out

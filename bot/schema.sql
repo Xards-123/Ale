@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   plan                TEXT NOT NULL DEFAULT '',      -- weekly | monthly | yearly | travel | nepal_monthly | nepal_yearly ('' = none)
   stripe_customer     TEXT NOT NULL DEFAULT '',
   stripe_subscription TEXT NOT NULL DEFAULT '',
+  source              TEXT NOT NULL DEFAULT '',      -- first link used: facebook | youtube | web | ... ('' = unknown)
   created_at          INTEGER NOT NULL DEFAULT (unixepoch()),
   updated_at          INTEGER NOT NULL DEFAULT (unixepoch())
 );

@@ -107,3 +107,4 @@ def test_new_prices_map_to_plans(cfg, db, http):
         stripe_call(cfg, db, http, sub_checkout(ref, amount, evt=evt, customer=f"cus_{ref}"))
         u = user(db, ref)
         assert u["plan"] == plan and u["paid_until"] == NOW + (days + 1) * DAY
+
