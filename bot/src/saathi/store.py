@@ -17,6 +17,10 @@ AMOUNT_PLANS = {500: "monthly", 5000: "yearly", 200: "weekly", 699: "monthly", 6
 INTERVAL_PLANS = {"week": "weekly", "month": "monthly", "year": "yearly"}
 
 _plan_column_ready = False
+_source_column_ready = False
+
+# Where a person came from. Only these words are ever saved; anything else becomes "other".
+SOURCES = ("facebook", "youtube", "instagram", "tiktok", "web", "telegram", "whatsapp", "community", "poster")
 
 
 def email_key(email: str) -> str:
@@ -33,6 +37,50 @@ async def ensure_plan_column(db):
     except Exception:
         pass  # column already exists
     _plan_column_ready = True
+
+
+def clean_source(payload: str) -> str:
+    """'/start facebook' payload -> 'facebook'. Unknown words -> 'other'. Empty -> ''."""
+    word = (payload or "").strip().lower()[:30]
+    if not word:
+        return ""
+    return word if word in SOURCES else "other"
+
+
+async def ensure_source_column(db):
+    """Adds users.source once per Worker instance (new databases get it from schema.sql)."""
+    global _source_column_ready
+    if _source_column_ready:
+        return
+    try:
+        await db.run("ALTER TABLE users ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+    except Exception:
+        pass  # column already exists
+    _source_column_ready = True
+
+
+async def record_source(db, user_key: str, source: str):
+    """Saves the first-touch source only; a later link never overwrites it."""
+    if not source:
+        return
+    await ensure_source_column(db)
+    await db.run("UPDATE users SET source = ? WHERE user_key = ? AND source = ''", source, user_key)
+
+
+async def stats(db, now: int) -> dict:
+    """Totals only: no names, no messages. For the owner's /stats."""
+    await ensure_source_column(db)
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    week = time.strftime("%Y-%m-%d", time.gmtime(now - 6 * 86400))
+    by_source = await db.all(
+        "SELECT source, COUNT(*) AS n, SUM(CASE WHEN status IN ('active','past_due') AND paid_until > ? THEN 1 ELSE 0 END) AS paid "
+        "FROM users GROUP BY source ORDER BY n DESC", now)
+    total = await db.first("SELECT COUNT(*) AS n FROM users")
+    today = await db.first("SELECT COUNT(DISTINCT user_key) AS n FROM usage WHERE day = ?", day)
+    last7 = await db.first("SELECT COUNT(DISTINCT user_key) AS n FROM usage WHERE day >= ?", week)
+    new7 = await db.first("SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", now - 7 * 86400)
+    return {"total": total["n"], "active_today": today["n"], "active_7d": last7["n"],
+            "new_7d": new7["n"], "by_source": by_source}
 
 
 def tier_of(user: dict, paid: bool) -> str:

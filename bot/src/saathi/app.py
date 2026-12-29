@@ -310,6 +310,20 @@ async def telegram_webhook(cfg, db, http, headers, body, now):
         await send_telegram(cfg, http, chat_id, reply)
         return _resp(200, "ok")
 
+    if is_owner and word == "/stats":
+        s = await store.stats(db, now)
+        lines = [f"📊 AI Saathi totals (no personal data)",
+                 f"Users: {s['total']} · new in 7 days: {s['new_7d']}",
+                 f"Used the bot today: {s['active_today']} · in 7 days: {s['active_7d']}", "", "By source (users / paying):"]
+        lines += [f"• {r['source'] or 'unknown'}: {r['n']} / {r['paid'] or 0}" for r in s["by_source"]]
+        await send_telegram(cfg, http, chat_id, "\n".join(lines))
+        return _resp(200, "ok")
+
+    if word == "/start" and len(text.split()) > 1:
+        # t.me/<bot>?start=facebook arrives as "/start facebook"
+        await store.get_or_create_user(db, user_key, "telegram", cfg.free_trial_messages)
+        await store.record_source(db, user_key, store.clean_source(text.split()[1]))
+
     if word == "/nepal":
         qr, intro = await nepal.start(cfg, db, user_key, now)
         if qr:
