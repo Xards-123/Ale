@@ -283,7 +283,7 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     history = await store.load_history(db, user_key, now)
     extra = f"{TRAVEL_RULES}\n\n{TRAVEL_KB}" if is_travel_question(text) else ""
     max_tokens = 700
-    recent = [h["content"] or "" for h in history[-4:] if h["role"] == "user"]
+    recent = [h["content"] or "" for h in history[-10:] if h["role"] == "user"]  # last 5 user messages
     if is_apply_question(text) or any(is_apply_question(c) for c in recent):
         # Country CV / study / contract rules; a full CV needs more room than a chat reply
         extra = (extra + "\n\n" if extra else "") + APPLY_RULES

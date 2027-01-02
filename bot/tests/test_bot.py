@@ -583,3 +583,28 @@ def test_cv_rules_end_lines_and_safe_duty_suggestions():
     assert "job advert or university" not in APPLY_RULES
     assert "Choose only the ones you really did:" in APPLY_RULES
     assert "never suggest achievements" in APPLY_RULES
+
+
+def test_nepali_cv_spellings_trigger_country_rules():
+    from saathi.apply_rules import is_apply_question
+    for q in ["CVको नियम के हो?", "मेरो CVमा के लेख्ने?", "CVको लागि सहयोग", "सिभी बनाइदिनुहोस्", "सिभीको ढाँचा",
+              "सिभीमा फोटो राख्ने?", "सि.भी. बनाउनुहोस्", "बायोडाटा बनाउन", "रेजुमे चाहियो",
+              "मेरो CV बनाइदिनुहोस्। काम: Care assistant, देश: UK"]:
+        assert is_apply_question(q), q
+    for q in ["UK को मौसम कस्तो छ?", "Dubai ma kati bajyo?", "tcvs", "नमस्ते"]:
+        assert not is_apply_question(q), q
+
+
+def test_cv_rules_cover_nepal_india_singapore_and_stay_honest():
+    from saathi.apply_rules import APPLY_RULES
+    for country in ["- Nepal:", "- India:", "- Singapore:", "- Any other country:"]:
+        assert country in APPLY_RULES
+    assert "Never invent experience" in APPLY_RULES and "NRIC" in APPLY_RULES
+    assert "Never state a UK equivalent yourself" in APPLY_RULES
+    assert "Ask only once" in APPLY_RULES  # free users have a daily limit
+
+
+def test_cv_rules_stay_on_through_the_questions(cfg, db, http):
+    for i, m in enumerate(["सिभी बनाइदिनुहोस्", "Nepal", "hotel receptionist", "traditional hotel", "3 years, 40 guests a day"]):
+        tg(cfg, db, http, 93, m, 950 + i)
+        assert "CV AND STUDY APPLICATION RULES" in http.sent("anthropic.com")[-1][3]["system"], m
