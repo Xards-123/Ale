@@ -324,7 +324,7 @@ async def telegram_webhook(cfg, db, http, headers, body, now):
         await store.get_or_create_user(db, user_key, "telegram", cfg.free_trial_messages)
         await store.record_source(db, user_key, store.clean_source(text.split()[1]))
 
-    if word == "/nepal":
+    if word == "/nepal" and not await logic.nepal_is_an_answer(db, user_key, text, now):
         qr, intro = await nepal.start(cfg, db, user_key, now)
         if qr:
             await send_telegram_photo(cfg, http, chat_id, qr, "AI Saathi payment QR / भुक्तानी QR")
@@ -400,7 +400,7 @@ async def whatsapp_webhook(cfg, db, http, headers, body, now):
     text = (msg.get("text") or {}).get("body", "") if msg.get("type") == "text" else ""
     user_key = f"wa-{sender}"
     word = text.split()[0].lower() if text.startswith("/") else logic.plain_command(text)
-    if word == "/nepal":
+    if word == "/nepal" and not await logic.nepal_is_an_answer(db, user_key, text, now):
         await nepal.start(cfg, db, user_key, now)
         await send_whatsapp(cfg, http, sender, nepal.whatsapp_intro(cfg))
         return _resp(200, "ok")

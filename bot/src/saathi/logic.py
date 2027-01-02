@@ -215,6 +215,14 @@ def plain_command(text: str, lookup=None) -> str:
     return (lookup or _ALIAS_LOOKUP).get(key, "")
 
 
+async def nepal_is_an_answer(db, user_key: str, text: str, now: int) -> bool:
+    """"Which country?" -> "Nepal" in a CV or study chat is an answer, not a request for the payment page."""
+    if text.strip(" .!?।\n").lower() not in ("nepal", "नेपाल"):
+        return False
+    last = await store.load_history(db, user_key, now, 4)
+    return any(is_apply_question(h["content"] or "") for h in last if h["role"] == "user")
+
+
 async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, now: int,
                          email: str = "", portal=None) -> str:
     """Returns the reply to send. `portal` is an async fn(customer_id) -> url, for /manage."""
@@ -224,6 +232,8 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
     # "/quote@AISaathiBot" (Telegram groups) -> "/quote"
     cmd = parts[0].split("@")[0].lower() if text.startswith("/") else plain_command(text)
     args = parts[1:] if text.startswith("/") else []
+    if cmd == "/nepal" and await nepal_is_an_answer(db, user_key, text, now):
+        cmd = ""
 
     if cmd in ("/start", "/help"):
         return welcome(cfg, user, user_key)

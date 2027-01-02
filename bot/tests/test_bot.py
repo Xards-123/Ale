@@ -623,3 +623,17 @@ def test_ordinary_chat_still_sends_only_six_old_messages(cfg, db, http):
     for i in range(8):
         tg(cfg, db, http, 94, f"hello number {i}", 970 + i)
     assert len(http.sent("anthropic.com")[-1][3]["messages"]) == 7
+
+
+def test_nepal_is_an_answer_in_a_cv_chat_but_payment_elsewhere(cfg, db, http):
+    cfg.free_daily_limit = 50
+    def calls():
+        return len(http.sent("anthropic.com"))
+    tg(cfg, db, http, 95, "नेपाल", 990)
+    tg(cfg, db, http, 95, "Nepal", 991)
+    assert calls() == 0                       # no CV chat: payment page, no AI call
+    tg(cfg, db, http, 95, "मेरो CV बनाइदिनुहोस्", 992)
+    tg(cfg, db, http, 95, "नेपाल", 993)
+    assert calls() == 2                       # CV chat: it is the country
+    tg(cfg, db, http, 95, "/nepal", 994)
+    assert calls() == 2                       # the real command still opens payment
