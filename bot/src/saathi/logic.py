@@ -280,7 +280,7 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
         footer = (f"\n\n— {left} free message{'s' if left != 1 else ''} left today. / आज {left} निःशुल्क सन्देश बाँकी।"
                   + ("\nUpgrade: /subscribe" if left == 0 else ""))
 
-    history = await store.load_history(db, user_key, now)
+    history = await store.load_history(db, user_key, now, store.CV_HISTORY_TURNS)
     extra = f"{TRAVEL_RULES}\n\n{TRAVEL_KB}" if is_travel_question(text) else ""
     max_tokens = 700
     recent = [h["content"] or "" for h in history[-10:] if h["role"] == "user"]  # last 5 user messages
@@ -288,6 +288,8 @@ async def handle_message(cfg, db, http, user_key: str, channel: str, text: str, 
         # Country CV / study / contract rules; a full CV needs more room than a chat reply
         extra = (extra + "\n\n" if extra else "") + APPLY_RULES
         max_tokens = 1600
+    else:
+        history = history[-store.HISTORY_TURNS:]  # ordinary chat: keep it short and cheap
     reply = await ask_claude(http, cfg.claude_key, cfg.claude_model, history, text,
                              max_tokens=max_tokens, extra_system=extra)
     if not reply:

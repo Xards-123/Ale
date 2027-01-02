@@ -571,8 +571,10 @@ def test_system_prompt_covers_users_outside_uk():
 
 
 def test_follow_up_answer_keeps_cv_rules(cfg, db, http):
+    cfg.free_daily_limit = 50
     tg(cfg, db, http, 92, "Please write my CV", 903)
     tg(cfg, db, http, 92, "Dubai, hotel waiter", 904)
+    assert len(http.sent("anthropic.com")) == 2
     assert "CV AND STUDY APPLICATION RULES" in http.sent("anthropic.com")[-1][3]["system"]
 
 
@@ -605,6 +607,19 @@ def test_cv_rules_cover_nepal_india_singapore_and_stay_honest():
 
 
 def test_cv_rules_stay_on_through_the_questions(cfg, db, http):
+    cfg.free_daily_limit = 50
     for i, m in enumerate(["सिभी बनाइदिनुहोस्", "Nepal", "hotel receptionist", "traditional hotel", "3 years, 40 guests a day"]):
+        before = len(http.sent("anthropic.com"))
         tg(cfg, db, http, 93, m, 950 + i)
-        assert "CV AND STUDY APPLICATION RULES" in http.sent("anthropic.com")[-1][3]["system"], m
+        sent = http.sent("anthropic.com")
+        assert len(sent) == before + 1, m  # the message really reached the AI
+        assert "CV AND STUDY APPLICATION RULES" in sent[-1][3]["system"], m
+    words = " ".join(x["content"] for x in sent[-1][3]["messages"])
+    assert "Nepal" in words and "hotel receptionist" in words  # earlier answers are not forgotten
+
+
+def test_ordinary_chat_still_sends_only_six_old_messages(cfg, db, http):
+    cfg.free_daily_limit = 50
+    for i in range(8):
+        tg(cfg, db, http, 94, f"hello number {i}", 970 + i)
+    assert len(http.sent("anthropic.com")[-1][3]["messages"]) == 7

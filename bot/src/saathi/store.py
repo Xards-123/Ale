@@ -5,6 +5,7 @@ import time
 
 ACCESS_STATUSES = ("active", "past_due")
 HISTORY_TURNS = 6          # last 6 messages kept as context
+CV_HISTORY_TURNS = 12      # a CV is built over several messages, so the bot must see more of them
 HISTORY_TTL = 24 * 3600    # practice memory is forgotten after a day
 
 # Plan -> days of access it buys. paid_until (unix seconds) is the plan's expiry date.
@@ -180,10 +181,10 @@ async def count_today(db, user_key: str, now: int) -> int:
     return row["count"]
 
 
-async def load_history(db, user_key: str, now: int) -> list:
+async def load_history(db, user_key: str, now: int, limit: int = HISTORY_TURNS) -> list:
     await db.run("DELETE FROM history WHERE created_at < ?", now - HISTORY_TTL)
     rows = await db.all(
-        "SELECT role, content FROM history WHERE user_key = ? ORDER BY id DESC LIMIT ?", user_key, HISTORY_TURNS)
+        "SELECT role, content FROM history WHERE user_key = ? ORDER BY id DESC LIMIT ?", user_key, limit)
     return list(reversed(rows))
 
 
